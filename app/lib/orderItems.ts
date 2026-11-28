@@ -42,7 +42,7 @@ export async function updateOrderStock(
         }
     }
 
-    let stockChanged = false;
+    let shouldRevalidateStock = false;
     for (const [productSizeId, {quantity, name}] of [...changes].sort(([a], [b]) => a - b)) {
         if (quantity === 0) continue;
         if (quantity < 0) {
@@ -53,7 +53,7 @@ export async function updateOrderStock(
                     "available" = "available" OR "quantity" = 0
                 WHERE "id" = ${productSizeId} AND "quantity" IS NOT NULL
             `;
-            if (restoredCount > 0) stockChanged = true;
+            if (restoredCount > 0) shouldRevalidateStock = true;
             continue;
         }
 
@@ -74,9 +74,10 @@ export async function updateOrderStock(
         if (updated.length !== 1) {
             throw new OrderItemError(`Недостатньо товару «${name}» у наявності`);
         }
-        if (updated[0].quantity !== null) stockChanged = true;
+        const remainingQuantity = updated[0].quantity;
+        if (remainingQuantity !== null && remainingQuantity <= 10) shouldRevalidateStock = true;
     }
-    return stockChanged;
+    return shouldRevalidateStock;
 }
 
 export async function reconcileOrderItems(transaction: Prisma.TransactionClient, orderId: number, items: OrderItem[]) {
