@@ -42,20 +42,22 @@ export async function updateOrderStock(
         }
     }
 
+    let stockChanged = false;
     for (const [productSizeId, {quantity, name}] of [...changes].sort(([a], [b]) => a - b)) {
         if (quantity === 0) continue;
         if (quantity < 0) {
-            await transaction.$executeRaw`
+            const restoredCount = await transaction.$executeRaw`
                 UPDATE "ProductSize"
                 SET
                     "quantity" = "quantity" - ${quantity},
                     "available" = "available" OR "quantity" = 0
                 WHERE "id" = ${productSizeId} AND "quantity" IS NOT NULL
             `;
+            if (restoredCount > 0) stockChanged = true;
             continue;
         }
 
-        const updatedCount = await transaction.$executeRaw`
+        const updated = await transaction.$queryRaw<{quantity: number | null}[]>`
             UPDATE "ProductSize"
             SET
                 "quantity" = "quantity" - ${quantity},
@@ -67,11 +69,14 @@ export async function updateOrderStock(
                 "id" = ${productSizeId}
                 AND "available" = TRUE
                 AND ("quantity" IS NULL OR "quantity" >= ${quantity})
+            RETURNING "quantity"
         `;
-        if (updatedCount !== 1) {
+        if (updated.length !== 1) {
             throw new OrderItemError(`Недостатньо товару «${name}» у наявності`);
         }
+        if (updated[0].quantity !== null) stockChanged = true;
     }
+    return stockChanged;
 }
 
 export async function reconcileOrderItems(transaction: Prisma.TransactionClient, orderId: number, items: OrderItem[]) {

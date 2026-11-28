@@ -7,6 +7,7 @@ import {FormValuesOrder, isPaymentSource} from "@/app/types";
 import {randomUUID} from "node:crypto";
 import {fiscalizeStorefrontOrder} from "@/app/lib/storefrontFiscalization";
 import {notifyStorefrontOrderTelegram} from "@/app/lib/storefrontOrderTelegram";
+import {tryInvalidateStorefrontCache} from "@/app/lib/storefrontCache";
 import {calculateCodPrepayment, MIN_COD_PREPAYMENT} from "@/app/lib/orderTotal";
 import {type OrderItemData, OrderItemError, resolveOrderProductSize, updateOrderStock} from "@/app/lib/orderItems";
 
@@ -61,7 +62,7 @@ export async function POST(request: Request) {
             : totalAmount;
         const databaseStartedAt = Date.now();
 
-        const order = await prisma.$transaction(async (tx) => {
+        const {order, stockChanged} = await prisma.$transaction(async (tx) => {
             const orderItems: OrderItemData[] = [];
 
             for (const item of items) {
@@ -80,9 +81,9 @@ export async function POST(request: Request) {
                 });
             }
 
-            await updateOrderStock(tx, orderItems);
+            const stockChanged = await updateOrderStock(tx, orderItems);
 
-            return tx.order.create({
+            const order = await tx.order.create({
                 data: {
                     status: "PAID",
                     publicToken: randomUUID(),
@@ -111,8 +112,10 @@ export async function POST(request: Request) {
                     items: true,
                 },
             });
+            return {order, stockChanged};
         });
         const databaseDurationMs = Date.now() - databaseStartedAt;
+        if (stockChanged) await tryInvalidateStorefrontCache(["products"]);
 
         let ttnDurationMs: number | null = null;
         let fiscalizationDurationMs: number | null = null;
