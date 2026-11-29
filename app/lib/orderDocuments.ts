@@ -73,20 +73,18 @@ export function getOrderDocumentChanges(
     const shipmentChanged = JSON.stringify(getShipmentData(previous)) !== JSON.stringify(shipment);
     const hasReceipt = Boolean(previous.checkboxReceiptId || previous.checkboxReceiptStatus === "DONE");
     const receiptChanged = JSON.stringify(getReceiptData(previous, delivered)) !== JSON.stringify(getReceiptData(next, delivered));
+    const receipt = hasReceipt ? (receiptChanged ? "replace" : null) : createReceipt ? "create" : null;
+    const receiptNeedsTtn = receipt !== null && next.paymentMethod === "CASH_ON_DELIVERY";
     let ttn: OrderDocumentChanges["ttn"] = null;
-    if (numberChanged) {
-        ttn = "link";
-    } else if (!historicalShipment && shipmentChanged && previous.ttnNumber) {
-        ttn = "update";
-    } else if (!historicalShipment && !next.ttnNumber &&
-        (shipmentChanged || (!hasReceipt && createReceipt && next.paymentMethod === "CASH_ON_DELIVERY")) &&
+    if (!historicalShipment && !next.ttnNumber && (!numberChanged || receiptNeedsTtn) &&
         shipment.recipientFirstName && shipment.recipientLastName && shipment.recipientPhone &&
         shipment.recipientCityRef && shipment.recipientWarehouseRef) {
         ttn = "create";
+    } else if (numberChanged) {
+        ttn = "link";
+    } else if (!historicalShipment && shipmentChanged && previous.ttnNumber) {
+        ttn = "update";
     }
 
-    return {
-        ttn,
-        receipt: hasReceipt ? (receiptChanged ? "replace" : null) : createReceipt ? "create" : null,
-    };
+    return {ttn, receipt};
 }

@@ -19,6 +19,7 @@ interface IParams {
 type OrderUpdateRequest = FormValuesOrder & {
     warehouseNumber: number | null;
     confirmDocuments?: string;
+    skipTtnCreation?: boolean;
 };
 
 type OrderPatchRequest = {
@@ -30,7 +31,7 @@ const orderStatuses = new Set<string>(Object.values(OrderStatus));
 export const maxDuration = 90;
 
 class OrderDocumentConfirmation extends Error {
-    constructor(readonly documents: OrderDocumentChanges, readonly version: string) {
+    constructor(readonly documents: OrderDocumentChanges, readonly version: string, readonly canSkipTtnCreation: boolean) {
         super("Підтвердьте зміни в документах замовлення");
     }
 }
@@ -169,6 +170,8 @@ export async function PATCH(
                 items: body.items,
             };
             const documents = getOrderDocumentChanges(existingOrder, next, body.createFiscalReceipt === true);
+            const receiptNeedsTtn = Boolean(documents.receipt && body.paymentMethod === PaymentMethod.CASH_ON_DELIVERY);
+            const canSkipTtnCreation = documents.ttn === "create" && !receiptNeedsTtn;
             if (documents.receipt === "replace" && (
                 existingOrder.status === OrderStatus.REFUNDED || existingOrder.status === OrderStatus.CANCELLED
                 || existingOrder.status === OrderStatus.FAILED
@@ -179,18 +182,21 @@ export async function PATCH(
                 && existingOrder.paymentMethod === PaymentMethod.CASH_ON_DELIVERY && !existingOrder.checkboxAfterpaymentReceiptId) {
                 throw new OrderItemError("Дочекайтеся фіскалізації післяплати перед коригуванням чека");
             }
-            if (documents.receipt && body.paymentMethod === PaymentMethod.CASH_ON_DELIVERY
-                && !normalizedTtnNumber && documents.ttn !== "create") {
+            if (receiptNeedsTtn && !normalizedTtnNumber && documents.ttn !== "create") {
                 throw new OrderItemError("Для фіскалізації передоплати потрібен номер ТТН");
             }
 
-            const {confirmDocuments, ...changes} = body;
+            const {confirmDocuments, skipTtnCreation, ...changes} = body;
             const version = createHash("sha256").update(JSON.stringify([id, existingOrder.updatedAt, changes])).digest("hex");
             if (confirmDocuments !== undefined && confirmDocuments !== version) {
                 throw new OrderStatusError("Замовлення змінилося. Відкрийте його знову");
             }
             if ((documents.ttn || documents.receipt) && confirmDocuments !== version) {
-                throw new OrderDocumentConfirmation(documents, version);
+                throw new OrderDocumentConfirmation(documents, version, canSkipTtnCreation);
+            }
+            if (skipTtnCreation === true) {
+                if (!canSkipTtnCreation) throw new OrderItemError("Це збереження не можна виконати без створення ТТН");
+                documents.ttn = null;
             }
 
             const result = await transaction.order.updateMany({
@@ -213,7 +219,7 @@ export async function PATCH(
                     trafficSource: body.trafficSource,
                     ...(body.isWholesale !== undefined ? {isWholesale: body.isWholesale} : {}),
                     ttnNumber: normalizedTtnNumber,
-                    ...(documents.ttn === "link" ? {
+                    ...(documents.ttn === "link" || documents.ttn === "create" ? {
                         ttnRef: null,
                         ttnStatus: null,
                         ttnStatusCode: null,
@@ -331,7 +337,12 @@ export async function PATCH(
         }, {status: 200});
     } catch (error: unknown) {
         if (error instanceof OrderDocumentConfirmation) {
-            return NextResponse.json({error: error.message, documents: error.documents, version: error.version}, {status: 409});
+            return NextResponse.json({
+                error: error.message,
+                documents: error.documents,
+                version: error.version,
+                canSkipTtnCreation: error.canSkipTtnCreation,
+            }, {status: 409});
         }
         if (error instanceof OrderDocumentError) {
             console.error("[Order update] Document operation failed", error);

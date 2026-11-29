@@ -7,7 +7,7 @@ const transitions: Record<OrderStatus, readonly OrderStatus[]> = {
     SHIPPED: ["ARRIVED", "DELIVERED", "CANCELLED", "REFUNDED"],
     ARRIVED: ["DELIVERED", "CANCELLED", "REFUNDED"],
     DELIVERED: ["REFUNDED"],
-    CANCELLED: ["REFUNDED"],
+    CANCELLED: ["PAID","REFUNDED"],
     REFUNDED: [],
     FAILED: ["PENDING", "PAID", "CANCELLED"],
 };

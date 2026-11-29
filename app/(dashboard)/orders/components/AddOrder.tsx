@@ -43,18 +43,29 @@ type OrderSaveError = {
     error?: string;
     documents?: OrderDocumentChanges;
     version?: string;
+    canSkipTtnCreation?: boolean;
     createdTtnNumber?: string;
 };
 
-function getDocumentConfirmation({ttn, receipt}: OrderDocumentChanges, ttnNumber: string) {
+function getDocumentConfirmation({ttn, receipt}: OrderDocumentChanges, ttnNumber: string, canSkipTtnCreation: boolean, replacesTtn: boolean) {
+    const receiptAction = receipt === "replace" ? "оформить повернення попереднього чека та видасть новий"
+        : receipt === "create" ? "створить фіскальний чек" : null;
+    const receiptReminder = receipt === "replace" ? " Перевірте, що зміни відповідають фактичній оплаті." : "";
+    if (ttn === "create") {
+        const question = replacesTtn ? "Перестворити ТТН для цього замовлення?" : "Створити нову ТТН для цього замовлення?";
+        const receiptMessage = receiptAction
+            ? `${canSkipTtnCreation ? "В обох випадках збереження" : "Після створення ТТН система"} ${receiptAction}.`
+            : "";
+        return [question, receiptMessage, receiptReminder.trim()].filter(Boolean).join(" ");
+    }
+
     const actions = [
-        ttn === "create" ? "створить ТТН" : ttn === "update" ? "оновить ТТН у Новій пошті"
+        ttn === "update" ? "оновить ТТН у Новій пошті"
             : ttn === "link" ? (ttnNumber ? `прив’яже ТТН №${ttnNumber}` : "відв’яже ТТН") : null,
-        receipt === "replace" ? "оформить повернення попереднього чека та видасть новий"
-            : receipt === "create" ? "створить фіскальний чек" : null,
+        receiptAction,
     ].filter(Boolean);
 
-    return `Збереження ${actions.join(" та ")}.${receipt === "replace" ? " Перевірте, що зміни відповідають фактичній оплаті." : ""}`;
+    return `Збереження ${actions.join(" та ")}.${receiptReminder}`;
 }
 
 const trafficSourceOptions = [
@@ -209,7 +220,7 @@ const AddOrder = ({products, order, codPrepaymentPercent}: Props) => {
         : manualPrepaymentAmount ?? automaticPrepaymentAmount;
     const isDeliveredOrder = order?.status === "DELIVERED";
 
-    const saveOrder = async (data: FormValuesOrder, confirmDocuments?: string) => {
+    const saveOrder = async (data: FormValuesOrder, confirmDocuments?: string, skipTtnCreation?: boolean) => {
         setIsSaving(true);
         try {
             const payload = {
@@ -218,6 +229,7 @@ const AddOrder = ({products, order, codPrepaymentPercent}: Props) => {
                 phone: data.phone.replace(/\D/g, ""),
                 ttnNumber: data.ttnNumber.trim(),
                 confirmDocuments,
+                skipTtnCreation,
             };
 
             const response = order
@@ -247,18 +259,22 @@ const AddOrder = ({products, order, codPrepaymentPercent}: Props) => {
             }
             if (order && !confirmDocuments && failure?.documents && failure.version) {
                 const version = failure.version;
+                const canSkipTtnCreation = failure.canSkipTtnCreation === true;
+                const replacesTtn = Boolean(order.ttnNumber);
+                const confirmSave = async (skipTtnCreation?: boolean) => {
+                    await saveOrder(data, version, skipTtnCreation);
+                    setIsConfirming(false);
+                };
                 setIsConfirming(true);
                 showConfirmationToast({
                     toastId: confirmationToastId,
-                    message: getDocumentConfirmation(failure.documents, data.ttnNumber.trim()),
-                    confirmLabel: "Підтвердити",
+                    message: getDocumentConfirmation(failure.documents, data.ttnNumber.trim(), canSkipTtnCreation, replacesTtn),
+                    confirmLabel: failure.documents.ttn === "create" ? (replacesTtn ? "Перестворити ТТН" : "Створити ТТН") : "Підтвердити",
+                    cancelLabel: canSkipTtnCreation ? "Зберегти без ТТН" : undefined,
                     pendingLabel: "Збереження…",
                     variant: "primary",
-                    onConfirmAction: async () => {
-                        await saveOrder(data, version);
-                        setIsConfirming(false);
-                    },
-                    onCancelAction: () => setIsConfirming(false),
+                    onConfirmAction: () => confirmSave(),
+                    onCancelAction: canSkipTtnCreation ? () => confirmSave(true) : () => setIsConfirming(false),
                 });
                 return;
             }
