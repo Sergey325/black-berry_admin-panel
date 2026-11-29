@@ -62,7 +62,7 @@ export async function POST(request: Request) {
             : totalAmount;
         const databaseStartedAt = Date.now();
 
-        const {order, shouldRevalidateStock} = await prisma.$transaction(async (tx) => {
+        const {order, changedSizeIds} = await prisma.$transaction(async (tx) => {
             const orderItems: OrderItemData[] = [];
 
             for (const item of items) {
@@ -81,7 +81,7 @@ export async function POST(request: Request) {
                 });
             }
 
-            const shouldRevalidateStock = await updateOrderStock(tx, orderItems);
+            const changedSizeIds = await updateOrderStock(tx, orderItems);
 
             const order = await tx.order.create({
                 data: {
@@ -112,10 +112,10 @@ export async function POST(request: Request) {
                     items: true,
                 },
             });
-            return {order, shouldRevalidateStock};
+            return {order, changedSizeIds};
         });
         const databaseDurationMs = Date.now() - databaseStartedAt;
-        if (shouldRevalidateStock) await tryInvalidateStorefrontCache(["products"]);
+        if (changedSizeIds.length) await tryInvalidateStorefrontCache({action: "stockChanged", changedSizeIds});
 
         let ttnDurationMs: number | null = null;
         let fiscalizationDurationMs: number | null = null;

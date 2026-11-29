@@ -2,9 +2,13 @@ import "server-only";
 
 export type StorefrontCacheTag = "products" | "categories" | "banners";
 
+type StorefrontRevalidation = StorefrontCacheTag[]
+    | {action: "stockChanged"; changedSizeIds: number[]}
+    | {action: "productUpdated"; productId: number};
+
 const STOREFRONT_REVALIDATION_TIMEOUT_MS = 5_000;
 
-export async function invalidateStorefrontCache(tags: StorefrontCacheTag[]): Promise<void> {
+export async function invalidateStorefrontCache(request: StorefrontRevalidation): Promise<void> {
     const storefrontUrl = process.env.STOREFRONT_URL;
     const secret = process.env.STOREFRONT_REVALIDATE_SECRET;
 
@@ -25,7 +29,7 @@ export async function invalidateStorefrontCache(tags: StorefrontCacheTag[]): Pro
                     Authorization: `Bearer ${secret}`,
                     "Content-Type": "application/json",
                 },
-                body: JSON.stringify({tags: [...new Set(tags)]}),
+                body: JSON.stringify(Array.isArray(request) ? {tags: [...new Set(request)]} : request),
                 cache: "no-store",
                 signal: controller.signal,
             });
@@ -41,12 +45,12 @@ export async function invalidateStorefrontCache(tags: StorefrontCacheTag[]): Pro
     }
 }
 
-export async function tryInvalidateStorefrontCache(tags: StorefrontCacheTag[]): Promise<boolean> {
+export async function tryInvalidateStorefrontCache(request: StorefrontRevalidation): Promise<boolean> {
     try {
-        await invalidateStorefrontCache(tags);
+        await invalidateStorefrontCache(request);
         return true;
     } catch (error: unknown) {
-        console.error("Storefront cache invalidation failed", {tags, error});
+        console.error("Storefront cache invalidation failed", {request, error});
         return false;
     }
 }

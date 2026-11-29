@@ -18,11 +18,13 @@ export async function POST(request: Request) {
         const colors = normalizeColors(body.colors);
         const specificationOverrides = normalizeSpecificationOverrides(body.specificationOverrides);
         const transactionStartedAt = performance.now();
-        const productId = await prisma.$transaction((transaction) => (
+        const productId = await prisma.$transaction(transaction =>
             persistProduct(transaction, body, colors, specificationOverrides)
-        ));
+        );
         const transactionDurationMs = Math.round(performance.now() - transactionStartedAt);
-        const cacheInvalidated = await tryInvalidateStorefrontCache(["products", "categories"]);
+        const cacheInvalidated = body.id === null
+            ? await tryInvalidateStorefrontCache(["products", "categories"])
+            : await tryInvalidateStorefrontCache({action: "productUpdated", productId});
 
         return NextResponse.json({id: productId, transactionDurationMs, cacheInvalidated}, {status: 200});
     } catch (error) {
