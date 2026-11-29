@@ -4,6 +4,8 @@ import {getOrderSearchId} from "@/app/lib/orderSearch";
 
 export const ORDERS_PAGE_SIZE = 10;
 
+const hiddenByDefaultStatuses = [OrderStatus.PENDING, OrderStatus.FAILED];
+
 export function getOrderFilters(params: IOrdersParams = {}) {
     const status = params.status;
     if (status && status !== "All" && !Object.values(OrderStatus).includes(status)) {
@@ -16,7 +18,7 @@ export function getOrderFilters(params: IOrdersParams = {}) {
     const where: Prisma.OrderWhereInput = {
         ...(status === "All" ? {} : status
             ? {status}
-            : {status: {not: OrderStatus.PENDING}}),
+            : {status: {notIn: hiddenByDefaultStatuses}}),
         ...(searchTerm ? {
             OR: [
                 ...(searchId === undefined ? [] : [{id: {equals: searchId}}]),
@@ -32,7 +34,7 @@ export function getOrderFilters(params: IOrdersParams = {}) {
     if (status !== "All") {
         conditions.push(status
             ? Prisma.sql`o."status"::text = ${status}`
-            : Prisma.sql`o."status"::text <> ${OrderStatus.PENDING}`);
+            : Prisma.sql`o."status"::text NOT IN (${Prisma.join(hiddenByDefaultStatuses)})`);
     }
     if (searchTerm) {
         const pattern = `%${searchTerm}%`;
