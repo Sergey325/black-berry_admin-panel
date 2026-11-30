@@ -16,6 +16,7 @@ interface SearchSelectProps {
     options: SearchSelectOption[];
     value: SearchSelectOption[];
     onChange: (options: SearchSelectOption[]) => void;
+    onSearchChange?: (query: string) => void;
     multiple?: boolean;
     placeholder: string;
     emptyText?: string;
@@ -28,6 +29,7 @@ const SearchSelect = ({
     options,
     value,
     onChange,
+    onSearchChange,
     multiple = false,
     placeholder,
     emptyText = "Нічого не знайдено",
@@ -50,6 +52,7 @@ const SearchSelect = ({
     const selectOption = (option: SearchSelectOption) => {
         onChange(multiple ? [...value, option] : [option]);
         setSearch("");
+        onSearchChange?.("");
         setIsOpen(false);
     };
 
@@ -62,6 +65,7 @@ const SearchSelect = ({
                 value={search}
                 onChange={(event) => {
                     setSearch(event.target.value);
+                    onSearchChange?.(event.target.value);
                     setIsOpen(true);
                 }}
                 onFocus={() => setIsOpen(true)}

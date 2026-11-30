@@ -215,14 +215,25 @@ export async function getProductById(productId: number): Promise<IProduct | null
     }
 }
 
-export async function getOrderProducts(): Promise<IOrderProduct[]> {
+export async function getOrderProducts(ids: number[]): Promise<IOrderProduct[]> {
     await requireAdmin();
-    try {
-        return await prisma.product.findMany({
-            select: orderProductSelect,
-            orderBy: [{name: "asc"}, {id: "asc"}],
-        });
-    } catch (error) {
-        throw error instanceof Error ? error : new Error("Failed to get order products");
-    }
+    if (!ids.length) return [];
+
+    return prisma.product.findMany({
+        where: {id: {in: ids}},
+        select: orderProductSelect,
+    });
+}
+
+export async function searchOrderProducts(query: string): Promise<IOrderProduct[]> {
+    await requireAdmin();
+    const term = query.trim();
+    if (!term) return [];
+
+    return prisma.product.findMany({
+        where: {name: {contains: term, mode: "insensitive"}},
+        select: orderProductSelect,
+        orderBy: [{name: "asc"}, {id: "asc"}],
+        take: 20,
+    });
 }

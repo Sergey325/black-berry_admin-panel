@@ -72,8 +72,12 @@ export default function DailyRevenueChart({ data }: Props) {
     const getValue = (item: DailyRevenue) => metric === "revenue" ? item.revenue : item.ordersCount;
     const maxValue = Math.max(...data.map(getValue), 1);
     const selectedItem = data.find((item) => item.date === selectedDate) ?? data.findLast((item) => item.ordersCount > 0) ?? data[0];
-    const hasOrders = data.some((item) => item.ordersCount > 0);
+    const hasData = data.some((item) => item.ordersCount > 0 || item.revenue !== 0);
     const monthSegments = getMonthSegments(data);
+    const showLine = monthSegments.length >= 3;
+    const minValue = showLine ? Math.min(...data.map(getValue), 0) : 0;
+    const lineHeight = (value: number) => 2 + 96 * (value - minValue) / (maxValue - minValue);
+    const linePoints = showLine ? data.map((item, index) => `${100 * (index + 0.5) / data.length},${100 - lineHeight(getValue(item))}`).join(" ") : "";
     const compactMonthLabels = monthSegments.length > 4;
     const showMonthsOnBottom = monthSegments.length >= 4;
 
@@ -82,7 +86,7 @@ export default function DailyRevenueChart({ data }: Props) {
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
                     <h2 className="text-lg font-semibold">Динаміка за днями</h2>
-                    <p className="mt-1 text-sm text-gray-500">Дохід і кількість замовлень за датою оплати у часовому поясі Києва</p>
+                    <p className="mt-1 text-sm text-gray-500">Дохід за датою оплати, замовлення за датою створення. Часовий пояс Києва.</p>
                 </div>
                 <div className="inline-flex shrink-0 self-start rounded-lg bg-gray-100 p-1" role="group" aria-label="Показник графіка">
                     <button
@@ -103,9 +107,9 @@ export default function DailyRevenueChart({ data }: Props) {
                     </button>
                 </div>
             </div>
-            {!hasOrders ? (
+            {!hasData ? (
                 <div className="mt-4 flex min-h-44 items-center justify-center rounded-lg bg-gray-50 px-4 text-center text-gray-400">
-                    Оплачених замовлень за цей період ще немає
+                    За цей період немає даних
                 </div>
             ) : (
                 <>
@@ -118,7 +122,7 @@ export default function DailyRevenueChart({ data }: Props) {
                             </span>
                         </div>
                     )}
-                    <div className={`relative flex h-64 w-full min-w-0 items-end overflow-hidden border-b border-gray-300 px-1 pt-8 sm:px-2 ${data.length > 62 ? "gap-0" : "gap-0.5 sm:gap-1"}`}>
+                    <div className={`relative flex h-64 w-full min-w-0 items-end overflow-hidden border-b border-gray-300 px-1 pt-8 sm:px-2 ${showLine || data.length > 62 ? "gap-0" : "gap-0.5 sm:gap-1"}`}>
                         {monthSegments.length > 1 && (
                             <div className={`pointer-events-none absolute inset-x-0 z-10 flex h-5 px-1 sm:px-2 ${showMonthsOnBottom ? "bottom-0" : "top-2"}`}>
                                 {monthSegments.map((segment) => {
@@ -134,6 +138,21 @@ export default function DailyRevenueChart({ data }: Props) {
                                         </span>
                                     );
                                 })}
+                            </div>
+                        )}
+                        {showLine && (
+                            <div className="pointer-events-none absolute inset-x-1 top-8 bottom-6 sm:inset-x-2">
+                                <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none" className="h-full w-full text-primary">
+                                    <polygon points={`${50 / data.length},100 ${linePoints} ${100 - 50 / data.length},100`} fill="currentColor" fillOpacity="0.15" />
+                                    <polyline
+                                        points={linePoints}
+                                        fill="none"
+                                        stroke="currentColor"
+                                        strokeWidth="2"
+                                        strokeLinejoin="round"
+                                        vectorEffect="non-scaling-stroke"
+                                    />
+                                </svg>
                             </div>
                         )}
                         {data.map((item, index) => {
@@ -156,11 +175,18 @@ export default function DailyRevenueChart({ data }: Props) {
                                     title={`${formatDate(item.date)}: ${formattedValue}`}
                                     className="group flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1 focus-visible:outline-none"
                                 >
-                                    <span className="flex h-[calc(100%-24px)] w-full items-end">
-                                        <span
-                                            className={`w-full rounded-t-sm transition group-hover:bg-primary group-focus-visible:ring-2 group-focus-visible:ring-primary group-focus-visible:ring-offset-1 ${isSelected ? "bg-primary" : "bg-primary/80"}`}
-                                            style={{ height: `${height}%` }}
-                                        />
+                                    <span className="relative flex h-[calc(100%-24px)] w-full items-end">
+                                        {showLine ? (
+                                            <span
+                                                className={`pointer-events-none absolute left-1/2 -translate-x-1/2 translate-y-1/2 rounded-full bg-primary ${isSelected ? "z-10 size-2.5 ring-2 ring-white" : "size-1"}`}
+                                                style={{ bottom: `${lineHeight(value)}%` }}
+                                            />
+                                        ) : (
+                                            <span
+                                                className={`w-full rounded-t-sm transition group-hover:bg-primary group-focus-visible:ring-2 group-focus-visible:ring-primary group-focus-visible:ring-offset-1 ${isSelected ? "bg-primary" : "bg-primary/80"}`}
+                                                style={{ height: `${height}%` }}
+                                            />
+                                        )}
                                     </span>
                                     <span className="h-5 truncate text-[10px] text-gray-500">{!showMonthsOnBottom && showLabel ? day : ""}</span>
                                 </button>

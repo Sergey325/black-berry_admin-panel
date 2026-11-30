@@ -13,11 +13,13 @@ const Orders = async ({searchParams}: Props) => {
     const isFormOpen = params.tab === "AddOrder";
     const orderId = Number(params.orderId);
     const hasOrderId = Number.isInteger(orderId) && orderId > 0;
-    const [ordersPage, order, products] = await Promise.all([
+    const [ordersPage, order] = await Promise.all([
         isFormOpen ? Promise.resolve(null) : getOrders(params),
         isFormOpen && hasOrderId ? getOrderById(orderId) : null,
-        isFormOpen ? getOrderProducts() : Promise.resolve([]),
     ]);
+
+    const productIds = order?.items.flatMap(item => item.productId === null || item.isCustom ? [] : [item.productId]) ?? [];
+    const products = isFormOpen ? await getOrderProducts([...new Set(productIds)]) : [];
 
     return (
         <OrdersClient ordersPage={ordersPage} ordersParams={params} ordersVersion={crypto.randomUUID()} order={order} products={products} codPrepaymentPercent={Number(process.env.COD_PREPAYMENT_PERCENT)}/>

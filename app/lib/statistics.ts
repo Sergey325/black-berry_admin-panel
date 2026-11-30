@@ -52,7 +52,6 @@ interface SummaryRow {
     revenue: number;
     monobankFees: number;
     novapayFees: number;
-    ordersCount: bigint;
     averageOrderValue: number;
     pendingCashOnDeliveryAmount: number;
 }
@@ -70,6 +69,10 @@ interface StatusRow {
 interface DailyRevenueRow {
     date: string;
     revenue: number;
+}
+
+interface DailyOrderCountRow {
+    date: string;
     ordersCount: bigint;
 }
 
@@ -222,7 +225,6 @@ async function getRevenueSummary(start: Date, end: Date) {
             COALESCE(SUM(${orderRevenueAmount}), 0)::double precision AS revenue,
             COALESCE(SUM(${monobankFeeAmount}), 0)::double precision AS "monobankFees",
             COALESCE(SUM(${novapayFeeAmount}), 0)::double precision AS "novapayFees",
-            COUNT(*) FILTER (WHERE "status"::text <> 'CANCELLED')::bigint AS "ordersCount",
             COALESCE(AVG(
                 CASE
                     WHEN "paymentMethod"::text = 'CASH_ON_DELIVERY' THEN ${cashOnDeliveryFullAmount}
@@ -243,10 +245,22 @@ async function getRevenueSummary(start: Date, end: Date) {
         revenue: Number(rows[0]?.revenue ?? 0),
         monobankFees: Number(rows[0]?.monobankFees ?? 0),
         novapayFees: Number(rows[0]?.novapayFees ?? 0),
-        ordersCount: Number(rows[0]?.ordersCount ?? 0),
         averageOrderValue: Number(rows[0]?.averageOrderValue ?? 0),
         pendingCashOnDeliveryAmount: Number(rows[0]?.pendingCashOnDeliveryAmount ?? 0),
     };
+}
+
+async function getDailyOrderCounts(start: Date, end: Date) {
+    return prisma.$queryRaw<DailyOrderCountRow[]>(Prisma.sql`
+        SELECT
+            TO_CHAR(o."createdAt" AT TIME ZONE 'UTC' AT TIME ZONE ${BUSINESS_TIME_ZONE}, 'YYYY-MM-DD') AS date,
+            COUNT(*)::bigint AS "ordersCount"
+        FROM "Order" o
+        WHERE o."createdAt" >= ${start}
+          AND o."createdAt" < ${end}
+          AND o."status"::text IN (${Prisma.join(REVENUE_STATUSES)})
+        GROUP BY date
+    `);
 }
 
 async function getExpenses(range: MonthRange) {
@@ -271,6 +285,8 @@ export async function getStats(period: MonthRange): Promise<MonthlyStats> {
         refundRows,
         statusRows,
         dailyRows,
+        dailyOrderRows,
+        previousDailyOrderRows,
         productRows,
         categoryRows,
         colorRows,
@@ -315,12 +331,13 @@ export async function getStats(period: MonthRange): Promise<MonthlyStats> {
             )
             SELECT
                 TO_CHAR("paidAt" AT TIME ZONE 'UTC' AT TIME ZONE ${BUSINESS_TIME_ZONE}, 'YYYY-MM-DD') AS date,
-                COALESCE(SUM(${orderRevenueAmount}), 0)::double precision AS revenue,
-                COUNT(*) FILTER (WHERE "status"::text <> 'CANCELLED')::bigint AS "ordersCount"
+                COALESCE(SUM(${orderRevenueAmount}), 0)::double precision AS revenue
             FROM eligible_orders
             GROUP BY date
             ORDER BY date ASC
         `),
+        getDailyOrderCounts(range.start, range.end),
+        getDailyOrderCounts(previousRange.start, previousRange.end),
         prisma.$queryRaw<TopProductRow[]>(Prisma.sql`
             SELECT
                 oi."productId" AS "productId",
@@ -401,10 +418,8 @@ export async function getStats(period: MonthRange): Promise<MonthlyStats> {
 
     const netProfit = round(summary.revenue - expenses);
     const previousNetProfit = round(previousSummary.revenue - previousExpenses);
-    const dailyRevenue = new Map(dailyRows.map((row) => [row.date, {
-        revenue: Number(row.revenue),
-        ordersCount: Number(row.ordersCount),
-    }]));
+    const dailyRevenue = new Map(dailyRows.map((row) => [row.date, Number(row.revenue)]));
+    const dailyOrderCounts = new Map(dailyOrderRows.map((row) => [row.date, Number(row.ordersCount)]));
     const startDay = Date.UTC(period.from.year, period.from.month - 1, 1);
     const endDay = Date.UTC(period.to.year, period.to.month, 1);
     const days = Array.from(
@@ -420,7 +435,7 @@ export async function getStats(period: MonthRange): Promise<MonthlyStats> {
         novapayFees: round(summary.novapayFees),
         expenses: round(expenses),
         netProfit,
-        ordersCount: summary.ordersCount,
+        ordersCount: dailyOrderRows.reduce((total, row) => total + Number(row.ordersCount), 0),
         averageOrderValue: round(summary.averageOrderValue),
         pendingCashOnDeliveryAmount: round(summary.pendingCashOnDeliveryAmount),
         refundedAmount: round(Number(refundRows[0]?.refundedAmount ?? 0)),
@@ -428,19 +443,16 @@ export async function getStats(period: MonthRange): Promise<MonthlyStats> {
         previousPeriod: {
             revenue: round(previousSummary.revenue),
             netProfit: previousNetProfit,
-            ordersCount: previousSummary.ordersCount,
+            ordersCount: previousDailyOrderRows.reduce((total, row) => total + Number(row.ordersCount), 0),
             revenueChangePercent: percentChange(summary.revenue, previousSummary.revenue),
             profitChangePercent: percentChange(netProfit, previousNetProfit),
         },
         statusBreakdown: statusRows.map((row) => ({ status: row.status, count: Number(row.count) })),
-        dailyRevenue: days.map((date) => {
-            const day = dailyRevenue.get(date);
-            return {
-                date,
-                revenue: round(day?.revenue ?? 0),
-                ordersCount: day?.ordersCount ?? 0,
-            };
-        }),
+        dailyRevenue: days.map((date) => ({
+            date,
+            revenue: round(dailyRevenue.get(date) ?? 0),
+            ordersCount: dailyOrderCounts.get(date) ?? 0,
+        })),
         topProducts: productRows.map((row) => ({
             productId: row.productId,
             name: row.name,

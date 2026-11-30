@@ -1,7 +1,7 @@
 import {Controller, useFieldArray, useForm, useWatch} from "react-hook-form";
 import axios from "axios";
-import {IOrderProduct} from "@/app/actions/getProducts";
-import {useEffect, useMemo, useState} from "react";
+import {type IOrderProduct, searchOrderProducts} from "@/app/actions/getProducts";
+import {useEffect, useState} from "react";
 import toast from "react-hot-toast";
 import {City, FormValuesOrder, Warehouse} from "@/app/types";
 import NovaPoshtaSelect from "@/app/(dashboard)/orders/components/NovePoshtaSelect";
@@ -82,8 +82,29 @@ const paymentSourceOptions = [
     {value: "CURRENT_ACCOUNT", label: "Переказ на рахунок (IBAN)"},
 ] satisfies {value: PaymentSource; label: string}[];
 
-const AddOrder = ({products, order, codPrepaymentPercent}: Props) => {
+const AddOrder = ({products: initialProducts, order, codPrepaymentPercent}: Props) => {
     const router = useRouter();
+    const [products, setProducts] = useState(initialProducts);
+    const [query, setQuery] = useState("");
+    const [result, setResult] = useState<{query: string; products: IOrderProduct[]; failed: boolean} | null>(null);
+    const term = query.trim();
+
+    useEffect(() => {
+        if (!term) return;
+        let active = true;
+        const timer = setTimeout(async () => {
+            try {
+                const matches = await searchOrderProducts(term);
+                if (active) setResult({query: term, products: matches, failed: false});
+            } catch {
+                if (active) setResult({query: term, products: [], failed: true});
+            }
+        }, 300);
+        return () => {
+            active = false;
+            clearTimeout(timer);
+        };
+    }, [term]);
     const [isSaving, setIsSaving] = useState(false);
     const [isConfirming, setIsConfirming] = useState(false);
     const confirmationToastId = `save-order-documents-${order?.id}`;
@@ -166,12 +187,13 @@ const AddOrder = ({products, order, codPrepaymentPercent}: Props) => {
         control,
         name: ["paymentMethod", "items", "prepaymentAmount"],
     });
-    const productOptions = useMemo<SearchSelectOption[]>(() => products.map((product) => ({
+    const matches = result?.query === term ? result.products : [];
+    const productOptions: SearchSelectOption[] = matches.map((product) => ({
         id: product.id,
         label: product.name,
         imageUrl: product.colors[0]?.images[0]?.url,
         description: `${product.price} грн`,
-    })), [products]);
+    }));
 
     const handleSelectProduct = (product: IOrderProduct) => {
         const firstColor = product.colors[0];
@@ -180,6 +202,7 @@ const AddOrder = ({products, order, codPrepaymentPercent}: Props) => {
             toast.error("У товару немає доступних кольорів");
             return;
         }
+        setProducts(previous => previous.some(item => item.id === product.id) ? previous : [...previous, product]);
         appendItem({
             productId: product.id,
             productColorId: firstColor.id,
@@ -508,9 +531,11 @@ const AddOrder = ({products, order, codPrepaymentPercent}: Props) => {
                     <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
                         <SearchSelect
                             options={productOptions}
+                            onSearchChange={setQuery}
+                            emptyText={!term ? "Введіть назву товару" : result?.query !== term ? "Пошук…" : result.failed ? "Не вдалося завантажити товари" : "Нічого не знайдено"}
                             value={[]}
                             onChange={(selected) => {
-                                const selectedProduct = products.find((product) => product.id === selected[0]?.id);
+                                const selectedProduct = matches.find((product) => product.id === selected[0]?.id);
                                 if (selectedProduct) handleSelectProduct(selectedProduct);
                             }}
                             placeholder="Пошук товару..."
