@@ -1,12 +1,12 @@
 import OrderSummary from "@/app/(dashboard)/orders/components/OrderSummary";
 import OrderItem from "@/app/(dashboard)/orders/components/OrderItem";
 import type {IOrder} from "@/app/actions/getOrders";
-import {FaFacebook, FaGoogle, FaInstagram, FaTelegram} from "react-icons/fa";
+import {FaUserEdit} from "react-icons/fa";
+import {trafficSourceIcons} from "@/app/lib/trafficSources";
 import {MdEdit} from "react-icons/md";
 import ToolTip from "@/app/components/ToolTip";
 import type {TrafficSource} from "@prisma/client";
 import {FiFileText} from "react-icons/fi";
-import {CgShapeSquare} from "react-icons/cg";
 import {BsBoxes} from "react-icons/bs";
 
 
@@ -14,43 +14,6 @@ type Props = {
     order: IOrder;
     onEdit: (order: IOrder) => void;
 };
-
-const trafficSourceIcons = {
-    FACEBOOK: {
-        icon: FaFacebook,
-        label: "Facebook",
-        className: "text-blue-600 size-4.5",
-    },
-    INSTAGRAM: {
-        icon: FaInstagram,
-        label: "Instagram",
-        className: "text-pink-600 size-5",
-    },
-    TELEGRAM: {
-        icon: FaTelegram,
-        label: "Telegram",
-        className: "text-sky-600 size-5",
-    },
-    PROM: {
-        icon: CgShapeSquare,
-        label: "Prom",
-        className: "text-purple-700 size-6",
-    },
-    GOOGLE_SEARCH: {
-        icon: FaGoogle,
-        label: "Google Search",
-        className: "text-blue-500",
-    },
-    GOOGLE_FREE_LISTING: {
-        icon: FaGoogle,
-        label: "Google Free Listing",
-        className: "text-green-600",
-    },
-} as const satisfies Record<TrafficSource, {
-    icon: typeof FaFacebook;
-    label: string;
-    className: string;
-}>;
 
 const TrafficSourceIcon = ({trafficSource}: {trafficSource: TrafficSource | null}) => {
     if (!trafficSource) {
@@ -73,6 +36,12 @@ const OrderCard = ({order, onEdit}: Props) => {
                             order.isWholesale &&
                             <ToolTip label={"Оптове замовлення"}>
                                 <BsBoxes className={"size-4 text-slate-900"}/>
+                            </ToolTip>
+                        }
+                        {
+                            !order.invoiceId && order.paidAt &&
+                            <ToolTip label={"Створено власноруч"}>
+                                <FaUserEdit className={"size-5 text-slate-700"}/>
                             </ToolTip>
                         }
                         {

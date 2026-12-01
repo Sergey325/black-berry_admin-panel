@@ -108,6 +108,7 @@ const orderProductSelect = {
     id: true,
     name: true,
     price: true,
+    discount: true,
     colors: {
         orderBy: [{position: "asc"}, {id: "asc"}],
         select: {

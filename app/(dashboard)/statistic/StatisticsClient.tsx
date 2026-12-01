@@ -8,6 +8,7 @@ import {FiImage, FiRefreshCw} from "react-icons/fi";
 import DailyRevenueChart from "@/app/(dashboard)/statistic/components/DailyRevenueChart";
 import ExpensesManager from "@/app/(dashboard)/statistic/components/ExpensesManager";
 import StatusBreakdown from "@/app/(dashboard)/statistic/components/StatusBreakdown";
+import TrafficSourceBreakdown from "@/app/(dashboard)/statistic/components/TrafficSourceBreakdown";
 import SummaryCard from "@/app/(dashboard)/statistic/components/SummaryCard";
 import { formatCurrency, getOrdersChange } from "@/app/(dashboard)/statistic/utils";
 import {MonthlyExpense, MonthlyStats} from "@/app/types";
@@ -195,6 +196,7 @@ export default function StatisticsClient({ range, normalizeUrl }: Props) {
                             )}
                         </div>
 
+                        <div className="flex flex-col gap-6">
                         <div className="rounded-xl border border-gray-300 bg-white p-4 md:p-5">
                             <h2 className="text-lg font-semibold">Топ категорій</h2>
                             <div className="mt-5">
@@ -217,6 +219,14 @@ export default function StatisticsClient({ range, normalizeUrl }: Props) {
                                     </div>
                                 )}
                             </div>
+                        </div>
+                        <div className="rounded-xl border border-gray-300 bg-white p-4 md:p-5">
+                            <h2 className="text-lg font-semibold">Джерела замовлень</h2>
+                            <p className="mt-1 text-sm text-gray-500">Оплачені замовлення, створені за період</p>
+                            <div className="mt-5">
+                                <TrafficSourceBreakdown data={stats.trafficSourceBreakdown} />
+                            </div>
+                        </div>
                         </div>
                     </section>
 

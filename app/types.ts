@@ -170,6 +170,7 @@ export interface MonthlyStats {
         profitChangePercent: number | null;
     };
     statusBreakdown: { status: string; count: number }[];
+    trafficSourceBreakdown: { trafficSource: string | null; count: number }[];
     dailyRevenue: { date: string; revenue: number; ordersCount: number }[];
     topProducts: {
         productId: number | null;

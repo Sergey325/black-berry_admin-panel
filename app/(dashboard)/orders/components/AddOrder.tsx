@@ -21,6 +21,7 @@ import Loader from "@/app/components/Loader";
 import {showConfirmationToast} from "@/app/components/ConfirmationToast";
 import {calculateCodPrepayment, MIN_COD_PREPAYMENT} from "@/app/lib/orderTotal";
 import type {OrderDocumentChanges} from "@/app/lib/orderDocuments";
+import {calculatePriceWithDiscount} from "@/app/utils/calculateDiscount";
 
 type Props = {
     products: IOrderProduct[];
@@ -192,7 +193,7 @@ const AddOrder = ({products: initialProducts, order, codPrepaymentPercent}: Prop
         id: product.id,
         label: product.name,
         imageUrl: product.colors[0]?.images[0]?.url,
-        description: `${product.price} грн`,
+        description: `${calculatePriceWithDiscount(product.price, product.discount)} грн`,
     }));
 
     const handleSelectProduct = (product: IOrderProduct) => {
@@ -211,7 +212,7 @@ const AddOrder = ({products: initialProducts, order, codPrepaymentPercent}: Prop
             color: firstColor.color,
             colorCode: firstColor.colorCode ?? "",
             size: firstColor.sizes[0]?.size ?? "",
-            price: product.price,
+            price: calculatePriceWithDiscount(product.price, product.discount),
             quantity: 1,
             imageUrl: firstColor.images[0]?.url ?? "",
             isCustom: false,

@@ -66,6 +66,11 @@ interface StatusRow {
     count: bigint;
 }
 
+interface TrafficSourceRow {
+    trafficSource: string | null;
+    count: bigint;
+}
+
 interface DailyRevenueRow {
     date: string;
     revenue: number;
@@ -120,6 +125,7 @@ export interface MonthlyStats {
         profitChangePercent: number | null;
     };
     statusBreakdown: { status: string; count: number }[];
+    trafficSourceBreakdown: { trafficSource: string | null; count: number }[];
     dailyRevenue: { date: string; revenue: number; ordersCount: number }[];
     topProducts: {
         productId: number | null;
@@ -284,6 +290,7 @@ export async function getStats(period: MonthRange): Promise<MonthlyStats> {
         previousExpenses,
         refundRows,
         statusRows,
+        trafficSourceRows,
         dailyRows,
         dailyOrderRows,
         previousDailyOrderRows,
@@ -309,8 +316,18 @@ export async function getStats(period: MonthRange): Promise<MonthlyStats> {
             FROM "Order"
             WHERE "createdAt" >= ${range.start}
               AND "createdAt" < ${range.end}
+              AND "status"::text <> 'FAILED'
             GROUP BY "status"
             ORDER BY count DESC, status ASC
+        `),
+        prisma.$queryRaw<TrafficSourceRow[]>(Prisma.sql`
+            SELECT "trafficSource"::text AS "trafficSource", COUNT(*)::bigint AS count
+            FROM "Order"
+            WHERE "createdAt" >= ${range.start}
+              AND "createdAt" < ${range.end}
+              AND "status"::text IN (${Prisma.join(REVENUE_STATUSES)})
+            GROUP BY "trafficSource"
+            ORDER BY count DESC, "trafficSource" ASC
         `),
         prisma.$queryRaw<DailyRevenueRow[]>(Prisma.sql`
             WITH eligible_orders AS (
@@ -448,6 +465,7 @@ export async function getStats(period: MonthRange): Promise<MonthlyStats> {
             profitChangePercent: percentChange(netProfit, previousNetProfit),
         },
         statusBreakdown: statusRows.map((row) => ({ status: row.status, count: Number(row.count) })),
+        trafficSourceBreakdown: trafficSourceRows.map((row) => ({ trafficSource: row.trafficSource, count: Number(row.count) })),
         dailyRevenue: days.map((date) => ({
             date,
             revenue: round(dailyRevenue.get(date) ?? 0),
