@@ -8,6 +8,8 @@ declare global {
 
 const adapter = new PrismaPg({
     connectionString: getDatabaseUrl(),
+    // One long-running server; each Postgres connection costs memory on the small Supabase instance.
+    max: 3,
 });
 
 const client = globalThis.prisma || new PrismaClient({ adapter });
