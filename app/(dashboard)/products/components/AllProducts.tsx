@@ -29,10 +29,14 @@ import {reorderProducts} from "@/app/actions/reorderProducts";
 import toast from "react-hot-toast";
 import {CACHE_INVALIDATION_WARNING} from "@/app/utils/cacheInvalidationWarning";
 import {pluralizeUk} from "@/app/utils/pluralizeUk";
+import {IoColorPaletteOutline} from "react-icons/io5";
+import CatalogColorsAvailability from "@/app/(dashboard)/products/components/CatalogColorsAvailability";
+import type {ICatalogColorAvailability} from "@/app/actions/catalogColorAvailability";
 
 
 type Props = {
     products: IProductListItem[]
+    catalogColors: ICatalogColorAvailability[]
     onAdd: () => void
     onEdit: (product: IProductListItem) => void
 };
@@ -261,9 +265,10 @@ const ProductCategory = ({group, onEdit, canReorder}: ProductCategoryProps) => {
     );
 };
 
-const AllProducts = ({products, onAdd, onEdit}: Props) => {
+const AllProducts = ({products, catalogColors, onAdd, onEdit}: Props) => {
     const router = useRouter();
     const params = useSearchParams();
+    const [isColorsOpen, setIsColorsOpen] = useState(false);
 
     const currentSort = params.get("sort") ?? "position";
     const hasSearch = Boolean(params.get("title")?.trim());
@@ -324,11 +329,21 @@ const AllProducts = ({products, onAdd, onEdit}: Props) => {
                         <FiPlus className="size-5"/>
                         <span className="hidden sm:inline">Додати товар</span>
                     </button>
+                    <button
+                        type="button"
+                        aria-expanded={isColorsOpen}
+                        className={`inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg border px-3 text-sm font-medium transition sm:px-4 ${isColorsOpen ? "border-gray-500 bg-gray-100 text-gray-900" : "border-gray-300 bg-white text-gray-700 hover:border-gray-500"}`}
+                        onClick={() => setIsColorsOpen((prev) => !prev)}
+                    >
+                        <IoColorPaletteOutline className="size-5"/>
+                        <span className="hidden sm:inline">Кольори</span>
+                    </button>
                 </div>
                 <div className="w-full lg:w-fit">
                     <Dropdown key={currentSort} options={SORT_OPTIONS} defaultValue={currentSort} buttonClassName="lg:min-w-[210px]"/>
                 </div>
             </div>
+            <CatalogColorsAvailability colors={catalogColors} isOpen={isColorsOpen}/>
             <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
                 <div className="flex items-center justify-between border-b border-gray-200 px-4 py-4 md:px-5">
                     <div>

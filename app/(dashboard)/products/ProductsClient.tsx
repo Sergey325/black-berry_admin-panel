@@ -7,14 +7,16 @@ import AllProducts from "@/app/(dashboard)/products/components/AllProducts";
 import AddProduct from "@/app/(dashboard)/products/components/AddProduct";
 import DashboardPageHeader from "@/app/(dashboard)/components/DashboardPageHeader";
 import type {ProductFormReferences} from "@/app/actions/getProductFormReferences";
+import type {ICatalogColorAvailability} from "@/app/actions/catalogColorAvailability";
 
 type Props = {
     products: IProductListItem[];
+    catalogColorAvailability: ICatalogColorAvailability[];
     product: IProduct | null;
     references: ProductFormReferences | null;
 };
 
-export default function ProductsClient({products, product, references}: Props) {
+export default function ProductsClient({products, catalogColorAvailability, product, references}: Props) {
     const params = useSearchParams();
     const router = useRouter();
     const tab = params.get("tab") || "AllProducts";
@@ -46,6 +48,7 @@ export default function ProductsClient({products, product, references}: Props) {
                 !isFormOpen
                     ? <AllProducts
                         products={products}
+                        catalogColors={catalogColorAvailability}
                         onEdit={(item) => navigateToForm(item.id)}
                         onAdd={() => navigateToForm()}
                     />

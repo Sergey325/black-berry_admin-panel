@@ -13,6 +13,7 @@ import Materials from "@/app/(dashboard)/products/components/Materials";
 import slugify from "@/app/utils/slugify";
 import SearchSelect, {SearchSelectOption} from "@/app/components/SearchSelect";
 import CheckBox from "@/app/components/CheckBox";
+import ProductAvailabilityToggle from "@/app/(dashboard)/products/components/ProductAvailabilityToggle";
 import {
     closestCenter,
     DndContext,
@@ -433,6 +434,7 @@ export default function AddProduct({product, products, materials, categories, ca
                 </div>
 
                 <div className="flex flex-col gap-8">
+                    <ProductAvailabilityToggle control={control} getValues={getValues} setValue={setValue}/>
                     <DndContext sensors={colorSensors} collisionDetection={closestCenter} onDragEnd={handleColorDragEnd}>
                         <SortableContext items={colorFields.map((field) => field.id)} strategy={verticalListSortingStrategy}>
                             <div className="flex flex-col gap-3">
