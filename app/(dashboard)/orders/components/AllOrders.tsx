@@ -10,6 +10,7 @@ import OrderCard from "@/app/(dashboard)/orders/components/OrderCard";
 import Dropdown from "@/app/components/DropDown";
 import {pluralizeUk} from "@/app/utils/pluralizeUk";
 import SearchInput from "@/app/components/SearchInput";
+import OrderDateFilter from "@/app/(dashboard)/orders/components/OrderDateFilter";
 
 type Props = {
     initialPage: IOrdersPage;
@@ -59,7 +60,7 @@ const AllOrders = ({initialPage, version, filters, onAdd, onEdit}: Props) => {
                 <div className="flex w-full items-center gap-3 lg:min-w-fit">
                     <SearchInput
                         searchParam="search"
-                        placeholder="Пошук за №, прізвищем, телефоном або email..."
+                        placeholder="Пошук за №, ТТН, прізвищем, телефоном або email..."
                     />
                     <button
                         type="button"
@@ -70,7 +71,8 @@ const AllOrders = ({initialPage, version, filters, onAdd, onEdit}: Props) => {
                         <span className="hidden sm:inline">Додати замовлення</span>
                     </button>
                 </div>
-                <div className="w-full lg:w-fit">
+                <div className="flex w-full flex-col gap-3 sm:flex-row lg:w-fit">
+                    <OrderDateFilter/>
                     <Dropdown
                         options={[
                             {
@@ -95,6 +97,7 @@ const OrderResults = ({initialPage, filters, onEdit}: Pick<Props, "initialPage" 
     const router = useRouter();
     const status = params.get("status") || "All";
     const hasSearch = Boolean(params.get("search")?.trim());
+    const hasDate = Boolean(params.get("dateFrom") || params.get("dateTo"));
     const [page, setPage] = useState(initialPage);
     const [isLoading, setIsLoading] = useState(false);
     const [loadError, setLoadError] = useState<string | null>(null);
@@ -173,12 +176,14 @@ const OrderResults = ({initialPage, filters, onEdit}: Pick<Props, "initialPage" 
             {orders.length === 0 && (
                 <div className="flex min-h-64 flex-col items-center justify-center rounded-xl border border-gray-200 bg-white px-4 text-center shadow-sm">
                     <p className="font-medium text-gray-700">
-                        {hasSearch ? "Замовлень за вашим запитом не знайдено" : "Замовлень із вказаним статусом не знайдено"}
+                        {hasSearch
+                            ? "Замовлень за вашим запитом не знайдено"
+                            : hasDate ? "Замовлень за обраний період не знайдено" : "Замовлень із вказаним статусом не знайдено"}
                     </p>
                     <p className="mt-1 text-base text-gray-600">
-                        {hasSearch ? "Перевірте запит або змініть фільтр" : "Спробуйте обрати інший статус"}
+                        {hasSearch ? "Перевірте запит або змініть фільтр" : hasDate ? "Спробуйте обрати інший період або статус" : "Спробуйте обрати інший статус"}
                     </p>
-                    {!hasSearch && status !== "All" && (
+                    {!hasSearch && (status !== "All" || hasDate) && (
                         <button type="button" className="mt-5 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50" onClick={() => router.push("/orders")}>Скинути фільтр</button>
                     )}
                 </div>

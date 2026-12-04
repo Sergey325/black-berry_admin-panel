@@ -1,10 +1,54 @@
 import {OrderStatus, Prisma} from "@prisma/client";
 import type {IOrdersCursor, IOrdersParams} from "@/app/actions/getOrders";
-import {getOrderSearchId} from "@/app/lib/orderSearch";
+import {getOrderSearchId, getOrderSearchPhones} from "@/app/lib/orderSearch";
 
 export const ORDERS_PAGE_SIZE = 10;
 
 const hiddenByDefaultStatuses = [OrderStatus.PENDING, OrderStatus.FAILED];
+
+const ORDER_TIME_ZONE = "Europe/Kyiv";
+
+function parseOrderDateKey(value?: string) {
+    if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
+    const [year, month, day] = value.split("-").map(Number);
+    const date = new Date(Date.UTC(year, month - 1, day));
+    return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+        ? value
+        : undefined;
+}
+
+function getTimeZoneOffset(timestamp: number) {
+    const parts = new Intl.DateTimeFormat("en-US", {
+        timeZone: ORDER_TIME_ZONE,
+        hourCycle: "h23",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+    }).formatToParts(new Date(timestamp));
+    const values = Object.fromEntries(parts.map(part => [part.type, Number(part.value)]));
+    const localTimestamp = Date.UTC(values.year, values.month - 1, values.day, values.hour, values.minute, values.second);
+    return localTimestamp - Math.floor(timestamp / 1000) * 1000;
+}
+
+function getDayStart(year: number, month: number, day: number) {
+    const utcMidnight = Date.UTC(year, month - 1, day);
+    const estimate = utcMidnight - getTimeZoneOffset(utcMidnight);
+    return new Date(utcMidnight - getTimeZoneOffset(estimate));
+}
+
+function getDateKeyStart(dateKey: string, dayShift = 0) {
+    const [year, month, day] = dateKey.split("-").map(Number);
+    return getDayStart(year, month, day + dayShift);
+}
+
+function getOrderDateBounds(params: IOrdersParams) {
+    const from = parseOrderDateKey(params.dateFrom);
+    const to = parseOrderDateKey(params.dateTo);
+    return from && to && from > to ? {from: to, to: from} : {from, to};
+}
 
 export function getOrderFilters(params: IOrdersParams = {}) {
     const status = params.status;
@@ -13,20 +57,32 @@ export function getOrderFilters(params: IOrdersParams = {}) {
     }
 
     const searchTerm = params.search?.trim();
-    const phoneSearch = searchTerm?.replace(/\D/g, "");
+    const isNumericSearch = /^[\d\s()+-]+$/.test(searchTerm ?? "") && /\d/.test(searchTerm ?? "");
+    const digitsSearch = isNumericSearch ? searchTerm?.replace(/\D/g, "") ?? "" : "";
+    const searchPhones = getOrderSearchPhones(digitsSearch);
     const searchId = searchTerm ? getOrderSearchId(searchTerm) : undefined;
+    const dateBounds = getOrderDateBounds(params);
     const where: Prisma.OrderWhereInput = {
         ...(status === "All" ? {} : status
             ? {status}
             : {status: {notIn: hiddenByDefaultStatuses}}),
+        ...(dateBounds.from || dateBounds.to ? {
+            createdAt: {
+                ...(dateBounds.from ? {gte: getDateKeyStart(dateBounds.from)} : {}),
+                ...(dateBounds.to ? {lt: getDateKeyStart(dateBounds.to, 1)} : {}),
+            },
+        } : {}),
         ...(searchTerm ? {
-            OR: [
-                ...(searchId === undefined ? [] : [{id: {equals: searchId}}]),
-                {lastName: {contains: searchTerm, mode: "insensitive"}},
-                {email: {contains: searchTerm, mode: "insensitive"}},
-                {phone: {contains: searchTerm}},
-                ...(phoneSearch && phoneSearch !== searchTerm ? [{phone: {contains: phoneSearch}}] : []),
-            ],
+            OR: isNumericSearch
+                ? [
+                    ...(searchId === undefined ? [] : [{id: {equals: searchId}}]),
+                    {phone: {in: searchPhones}},
+                    {ttnNumber: {equals: digitsSearch}},
+                ]
+                : [
+                    {lastName: {contains: searchTerm, mode: "insensitive"}},
+                    {email: {contains: searchTerm, mode: "insensitive"}},
+                ],
         } : {}),
     };
 
@@ -36,15 +92,25 @@ export function getOrderFilters(params: IOrdersParams = {}) {
             ? Prisma.sql`o."status"::text = ${status}`
             : Prisma.sql`o."status"::text NOT IN (${Prisma.join(hiddenByDefaultStatuses)})`);
     }
+    const localDate = Prisma.sql`TO_CHAR(o."createdAt" AT TIME ZONE 'UTC' AT TIME ZONE ${ORDER_TIME_ZONE}, 'YYYY-MM-DD')`;
+    if (dateBounds.from) {
+        conditions.push(Prisma.sql`${localDate} >= ${dateBounds.from}`);
+    }
+    if (dateBounds.to) {
+        conditions.push(Prisma.sql`${localDate} <= ${dateBounds.to}`);
+    }
     if (searchTerm) {
         const pattern = `%${searchTerm}%`;
-        const searchConditions = [
-            ...(searchId === undefined ? [] : [Prisma.sql`o."id" = ${searchId}`]),
-            Prisma.sql`o."lastName" ILIKE ${pattern}`,
-            Prisma.sql`o."email" ILIKE ${pattern}`,
-            Prisma.sql`o."phone" LIKE ${pattern}`,
-            ...(phoneSearch && phoneSearch !== searchTerm ? [Prisma.sql`o."phone" LIKE ${`%${phoneSearch}%`}`] : []),
-        ];
+        const searchConditions = isNumericSearch
+            ? [
+                ...(searchId === undefined ? [] : [Prisma.sql`o."id" = ${searchId}`]),
+                Prisma.sql`o."phone" IN (${Prisma.join(searchPhones)})`,
+                Prisma.sql`o."ttnNumber" = ${digitsSearch}`,
+            ]
+            : [
+                Prisma.sql`o."lastName" ILIKE ${pattern}`,
+                Prisma.sql`o."email" ILIKE ${pattern}`,
+            ];
         conditions.push(Prisma.sql`(${Prisma.join(searchConditions, " OR ")})`);
     }
 

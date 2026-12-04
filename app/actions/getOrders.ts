@@ -67,6 +67,8 @@ export interface IOrdersParams {
     status?: OrderStatus | "All";
     sort?: string;
     search?: string;
+    dateFrom?: string;
+    dateTo?: string;
     tab?: string;
     orderId?: string;
 }
