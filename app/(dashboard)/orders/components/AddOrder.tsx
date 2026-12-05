@@ -45,10 +45,20 @@ type OrderSaveError = {
     documents?: OrderDocumentChanges;
     version?: string;
     canSkipTtnCreation?: boolean;
+    ttnInTransit?: boolean;
     createdTtnNumber?: string;
 };
 
-function getDocumentConfirmation({ttn, receipt}: OrderDocumentChanges, ttnNumber: string, canSkipTtnCreation: boolean, replacesTtn: boolean) {
+function getDocumentConfirmation(
+    {ttn, receipt}: OrderDocumentChanges,
+    ttnNumber: string,
+    canSkipTtnCreation: boolean,
+    replacesTtn: boolean,
+    ttnInTransit: boolean,
+) {
+    const ttnInTransitWarning = ttnInTransit
+        ? "ТТН уже передана Новій пошті, тому її не буде оновлено автоматично. Змініть вартість і суму післяплати в кабінеті Нової пошти."
+        : "";
     const receiptAction = receipt === "replace" ? "оформить повернення попереднього чека та видасть новий"
         : receipt === "create" ? "створить фіскальний чек" : null;
     const receiptReminder = receipt === "replace" ? " Перевірте, що зміни відповідають фактичній оплаті." : "";
@@ -66,7 +76,8 @@ function getDocumentConfirmation({ttn, receipt}: OrderDocumentChanges, ttnNumber
         receiptAction,
     ].filter(Boolean);
 
-    return `Збереження ${actions.join(" та ")}.${receiptReminder}`;
+    const actionsMessage = actions.length ? `Збереження ${actions.join(" та ")}.${receiptReminder}` : "";
+    return [ttnInTransitWarning, actionsMessage].filter(Boolean).join(" ");
 }
 
 const trafficSourceOptions = [
@@ -292,7 +303,7 @@ const AddOrder = ({products: initialProducts, order, codPrepaymentPercent}: Prop
                 setIsConfirming(true);
                 showConfirmationToast({
                     toastId: confirmationToastId,
-                    message: getDocumentConfirmation(failure.documents, data.ttnNumber.trim(), canSkipTtnCreation, replacesTtn),
+                    message: getDocumentConfirmation(failure.documents, data.ttnNumber.trim(), canSkipTtnCreation, replacesTtn, failure.ttnInTransit === true),
                     confirmLabel: failure.documents.ttn === "create" ? (replacesTtn ? "Перестворити ТТН" : "Створити ТТН") : "Підтвердити",
                     cancelLabel: canSkipTtnCreation ? "Зберегти без ТТН" : undefined,
                     pendingLabel: "Збереження…",

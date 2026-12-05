@@ -9,7 +9,8 @@ import {getOrderStatusUpdate, OrderStatusError} from "@/app/lib/orderStatus";
 import {calculateCodPrepayment, getOrderFullAmount} from "@/app/lib/orderTotal";
 import {saveTTN} from "@/app/lib/novaposhta";
 import {prepareOrderReceiptCorrection} from "@/app/lib/checkboxCorrection";
-import {getOrderDocumentChanges, getOrderItemsAmount, getShipmentData, type OrderDocumentChanges} from "@/app/lib/orderDocuments";
+import {getOrderDocumentChanges, getOrderItemsAmount, getShipmentData} from "@/app/lib/orderDocuments";
+import {isTtnHandedOver} from "@/app/lib/npStatusMapping";
 import {createHash} from "node:crypto";
 
 interface IParams {
@@ -29,12 +30,6 @@ type OrderPatchRequest = {
 const orderStatuses = new Set<string>(Object.values(OrderStatus));
 
 export const maxDuration = 90;
-
-class OrderDocumentConfirmation extends Error {
-    constructor(readonly documents: OrderDocumentChanges, readonly version: string, readonly canSkipTtnCreation: boolean) {
-        super("Підтвердьте зміни в документах замовлення");
-    }
-}
 
 class OrderDocumentError extends Error {
     constructor(message: string, readonly createdTtnNumber?: string) {
@@ -132,7 +127,7 @@ export async function PATCH(
         }
         const transactionStartedAt = Date.now();
 
-        const {order, documents} = await prisma.$transaction(async (transaction) => {
+        const result = await prisma.$transaction(async (transaction) => {
             const existingOrder = await transaction.order.findUnique({
                 where: {id},
                 include: {items: true},
@@ -170,6 +165,8 @@ export async function PATCH(
                 items: body.items,
             };
             const documents = getOrderDocumentChanges(existingOrder, next, body.createFiscalReceipt === true);
+            const ttnInTransit = documents.ttn === "update" && isTtnHandedOver(existingOrder.ttnStatusCode);
+            if (ttnInTransit) documents.ttn = null;
             const receiptNeedsTtn = Boolean(documents.receipt && body.paymentMethod === PaymentMethod.CASH_ON_DELIVERY);
             const canSkipTtnCreation = documents.ttn === "create" && !receiptNeedsTtn;
             if (documents.receipt === "replace" && (
@@ -191,8 +188,8 @@ export async function PATCH(
             if (confirmDocuments !== undefined && confirmDocuments !== version) {
                 throw new OrderStatusError("Замовлення змінилося. Відкрийте його знову");
             }
-            if ((documents.ttn || documents.receipt) && confirmDocuments !== version) {
-                throw new OrderDocumentConfirmation(documents, version, canSkipTtnCreation);
+            if ((documents.ttn || documents.receipt || ttnInTransit) && confirmDocuments !== version) {
+                return {confirmation: {documents, version, canSkipTtnCreation, ttnInTransit}};
             }
             if (skipTtnCreation === true) {
                 if (!canSkipTtnCreation) throw new OrderItemError("Це збереження не можна виконати без створення ТТН");
@@ -286,6 +283,10 @@ export async function PATCH(
             return {order, documents};
         }, {timeout: 75_000});
         const transactionDurationMs = Date.now() - transactionStartedAt;
+        if ("confirmation" in result) {
+            return NextResponse.json({error: "Підтвердьте зміни в документах замовлення", ...result.confirmation}, {status: 409});
+        }
+        const {order, documents} = result;
 
         let fiscalizationStatus: "skipped" | "done" | "failed" = documents.receipt === "replace" ? "done" : "skipped";
         let fiscalizationError: string | null = null;
@@ -336,14 +337,6 @@ export async function PATCH(
             },
         }, {status: 200});
     } catch (error: unknown) {
-        if (error instanceof OrderDocumentConfirmation) {
-            return NextResponse.json({
-                error: error.message,
-                documents: error.documents,
-                version: error.version,
-                canSkipTtnCreation: error.canSkipTtnCreation,
-            }, {status: 409});
-        }
         if (error instanceof OrderDocumentError) {
             console.error("[Order update] Document operation failed", error);
             return NextResponse.json({error: error.message, createdTtnNumber: error.createdTtnNumber}, {status: 502});

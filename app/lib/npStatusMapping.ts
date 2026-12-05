@@ -30,6 +30,16 @@ const DELIVERED_STATUS_CODES = new Set([
     "11",
 ]);
 
+const NOT_HANDED_OVER_STATUS_CODES = new Set([
+    "1",
+    "2",
+    "3",
+]);
+
+export function isTtnHandedOver(statusCode: string | null) {
+    return statusCode !== null && !NOT_HANDED_OVER_STATUS_CODES.has(statusCode);
+}
+
 export function mapNPStatusToOrderStatus(
     statusCode: string | number,
     currentStatus: OrderStatus,
