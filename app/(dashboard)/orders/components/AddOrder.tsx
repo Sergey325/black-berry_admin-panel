@@ -22,6 +22,7 @@ import {showConfirmationToast} from "@/app/components/ConfirmationToast";
 import {calculateCodPrepayment, MIN_COD_PREPAYMENT} from "@/app/lib/orderTotal";
 import type {OrderDocumentChanges} from "@/app/lib/orderDocuments";
 import {calculatePriceWithDiscount} from "@/app/utils/calculateDiscount";
+import {getOrderDateKey} from "@/app/utils/formatDate";
 
 type Props = {
     products: IOrderProduct[];
@@ -145,6 +146,7 @@ const AddOrder = ({products: initialProducts, order, codPrepaymentPercent}: Prop
             warehouse: order?.warehouse ?? "",
             warehouseRef: order?.warehouseRef ?? "",
             ttnNumber: order?.ttnNumber ?? "",
+            orderDate: order ? getOrderDateKey(order.createdAt) : undefined,
             paymentMethod: order?.paymentMethod ?? "MONOBANK",
             prepaymentAmount: null,
             isWholesale: order?.isWholesale ?? false,
@@ -412,6 +414,27 @@ const AddOrder = ({products: initialProducts, order, codPrepaymentPercent}: Prop
                         </div>
                     )}
                 </section>
+
+                {order && (
+                    <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm md:p-5">
+                        <div className="mb-4">
+                            <h2 className="font-semibold text-gray-900">Дата замовлення</h2>
+                            <p className="mt-1 text-base text-gray-600">При перенесенні на іншу дату буде встановлено час 23:59</p>
+                        </div>
+                        <input
+                            type="date"
+                            max={getOrderDateKey(new Date())}
+                            aria-label="Дата замовлення"
+                            {...register("orderDate", {
+                                required: "Вкажіть дату замовлення",
+                                validate: (value) => !value || value === getOrderDateKey(order.createdAt)
+                                    || value <= getOrderDateKey(new Date()) || "Дата замовлення не може бути в майбутньому",
+                            })}
+                            className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-base outline-none transition focus:border-gray-500 focus:ring-2 focus:ring-gray-200 sm:w-auto"
+                        />
+                        {errors.orderDate && <p className="mt-1 text-sm text-red-500">{errors.orderDate.message}</p>}
+                    </section>
+                )}
 
                 <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm md:p-5">
                     <div className="mb-4">

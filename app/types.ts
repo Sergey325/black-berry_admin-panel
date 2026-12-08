@@ -79,6 +79,7 @@ export type FormValuesOrder = {
     warehouse: string;
     warehouseRef: string;
     ttnNumber: string;
+    orderDate?: string;
     paymentMethod: "MONOBANK" | "CASH_ON_DELIVERY";
     prepaymentAmount?: number | null;
     isWholesale: boolean;

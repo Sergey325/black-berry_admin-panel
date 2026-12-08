@@ -222,8 +222,9 @@ async function getRevenueSummary(start: Date, end: Date) {
                 SUM(oi."price" * oi."quantity") AS "itemsAmount"
             FROM "Order" o
             LEFT JOIN "OrderItem" oi ON oi."orderId" = o."id"
-            WHERE o."paidAt" >= ${start}
-              AND o."paidAt" < ${end}
+            WHERE o."paidAt" IS NOT NULL
+              AND o."createdAt" >= ${start}
+              AND o."createdAt" < ${end}
               AND ${revenueOrderFilter}
             GROUP BY o."id", o."status", o."paymentMethod", o."paymentSource", o."totalAmount", o."isWholesale"
         )
@@ -307,8 +308,9 @@ export async function getStats(period: MonthRange): Promise<MonthlyStats> {
                 COALESCE(SUM("totalAmount"), 0)::double precision AS "refundedAmount",
                 COUNT(*)::bigint AS "refundedOrdersCount"
             FROM "Order"
-            WHERE "paidAt" >= ${range.start}
-              AND "paidAt" < ${range.end}
+            WHERE "paidAt" IS NOT NULL
+              AND "createdAt" >= ${range.start}
+              AND "createdAt" < ${range.end}
               AND "status"::text = 'REFUNDED'
         `),
         prisma.$queryRaw<StatusRow[]>(Prisma.sql`
@@ -333,7 +335,7 @@ export async function getStats(period: MonthRange): Promise<MonthlyStats> {
             WITH eligible_orders AS (
                 SELECT
                     o."id",
-                    o."paidAt",
+                    o."createdAt",
                     o."status",
                     o."paymentMethod",
                     o."paymentSource",
@@ -341,13 +343,14 @@ export async function getStats(period: MonthRange): Promise<MonthlyStats> {
                     SUM(oi."price" * oi."quantity") AS "itemsAmount"
                 FROM "Order" o
                 LEFT JOIN "OrderItem" oi ON oi."orderId" = o."id"
-                WHERE o."paidAt" >= ${range.start}
-                  AND o."paidAt" < ${range.end}
+                WHERE o."paidAt" IS NOT NULL
+                  AND o."createdAt" >= ${range.start}
+                  AND o."createdAt" < ${range.end}
                   AND ${revenueOrderFilter}
-                GROUP BY o."id", o."paidAt", o."status", o."paymentMethod", o."paymentSource", o."totalAmount"
+                GROUP BY o."id", o."createdAt", o."status", o."paymentMethod", o."paymentSource", o."totalAmount"
             )
             SELECT
-                TO_CHAR("paidAt" AT TIME ZONE 'UTC' AT TIME ZONE ${BUSINESS_TIME_ZONE}, 'YYYY-MM-DD') AS date,
+                TO_CHAR("createdAt" AT TIME ZONE 'UTC' AT TIME ZONE ${BUSINESS_TIME_ZONE}, 'YYYY-MM-DD') AS date,
                 COALESCE(SUM(${orderRevenueAmount}), 0)::double precision AS revenue
             FROM eligible_orders
             GROUP BY date
@@ -376,8 +379,9 @@ export async function getStats(period: MonthRange): Promise<MonthlyStats> {
                 ), 0)::double precision AS "pendingGoodsValue"
             FROM "OrderItem" oi
             INNER JOIN "Order" o ON o."id" = oi."orderId"
-            WHERE o."paidAt" >= ${range.start}
-              AND o."paidAt" < ${range.end}
+            WHERE o."paidAt" IS NOT NULL
+              AND o."createdAt" >= ${range.start}
+              AND o."createdAt" < ${range.end}
               AND o."status"::text IN (${Prisma.join(REVENUE_STATUSES)})
               AND o."isWholesale" = false
             GROUP BY oi."productId", CASE WHEN oi."productId" IS NULL THEN oi."name" ELSE NULL END
@@ -406,8 +410,9 @@ export async function getStats(period: MonthRange): Promise<MonthlyStats> {
             INNER JOIN "Order" o ON o."id" = oi."orderId"
             INNER JOIN "Product" p ON p."id" = oi."productId"
             INNER JOIN "Category" c ON c."id" = p."categoryId"
-            WHERE o."paidAt" >= ${range.start}
-              AND o."paidAt" < ${range.end}
+            WHERE o."paidAt" IS NOT NULL
+              AND o."createdAt" >= ${range.start}
+              AND o."createdAt" < ${range.end}
               AND o."status"::text IN (${Prisma.join(REVENUE_STATUSES)})
               AND o."isWholesale" = false
             GROUP BY c."id", c."name"
@@ -422,8 +427,9 @@ export async function getStats(period: MonthRange): Promise<MonthlyStats> {
                 SUM(oi."quantity")::bigint AS "totalSold"
             FROM "OrderItem" oi
             INNER JOIN "Order" o ON o."id" = oi."orderId"
-            WHERE o."paidAt" >= ${range.start}
-              AND o."paidAt" < ${range.end}
+            WHERE o."paidAt" IS NOT NULL
+              AND o."createdAt" >= ${range.start}
+              AND o."createdAt" < ${range.end}
               AND o."status"::text IN (${Prisma.join(REVENUE_STATUSES)})
               AND o."isWholesale" = false
               AND oi."color" IS NOT NULL

@@ -44,6 +44,11 @@ function getDateKeyStart(dateKey: string, dayShift = 0) {
     return getDayStart(year, month, day + dayShift);
 }
 
+export function getOrderDateEnd(value: string) {
+    const dateKey = parseOrderDateKey(value);
+    return dateKey ? new Date(getDateKeyStart(dateKey, 1).getTime() - 60_000) : undefined;
+}
+
 function getOrderDateBounds(params: IOrdersParams) {
     const from = parseOrderDateKey(params.dateFrom);
     const to = parseOrderDateKey(params.dateTo);

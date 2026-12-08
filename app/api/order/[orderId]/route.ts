@@ -12,6 +12,8 @@ import {prepareOrderReceiptCorrection} from "@/app/lib/checkboxCorrection";
 import {getOrderDocumentChanges, getOrderItemsAmount, getShipmentData} from "@/app/lib/orderDocuments";
 import {isTtnHandedOver} from "@/app/lib/npStatusMapping";
 import {createHash} from "node:crypto";
+import {getOrderDateEnd} from "@/app/lib/orderPagination";
+import {getOrderDateKey} from "@/app/utils/formatDate";
 
 interface IParams {
     orderId: string;
@@ -118,6 +120,10 @@ export async function PATCH(
             return NextResponse.json({error: "TTN number must contain 14 digits"}, {status: 400});
         }
 
+        if (body.orderDate !== undefined && (typeof body.orderDate !== "string" || !getOrderDateEnd(body.orderDate))) {
+            return NextResponse.json({error: "Некоректна дата замовлення"}, {status: 400});
+        }
+
         const normalizedPhone = body.phone.replace(/\D/g, "") || null;
         const itemsSubtotal = getOrderItemsAmount(body.items);
         if (!Number.isFinite(itemsSubtotal) || itemsSubtotal <= 0 || body.items.some((item) => (
@@ -135,6 +141,13 @@ export async function PATCH(
 
             if (!existingOrder) {
                 throw new Error("Order not found");
+            }
+
+            const newOrderDate = body.orderDate && body.orderDate !== getOrderDateKey(existingOrder.createdAt)
+                ? body.orderDate
+                : undefined;
+            if (newOrderDate && newOrderDate > getOrderDateKey(new Date())) {
+                throw new OrderItemError("Дата замовлення не може бути в майбутньому");
             }
 
             const paidAmount = body.paymentMethod === PaymentMethod.CASH_ON_DELIVERY && existingOrder.status !== OrderStatus.DELIVERED
@@ -200,6 +213,7 @@ export async function PATCH(
                 where: {id, updatedAt: existingOrder.updatedAt},
                 data: {
                     totalAmount: paidAmount,
+                    ...(newOrderDate ? {createdAt: getOrderDateEnd(newOrderDate)} : {}),
                     firstName: body.firstName,
                     lastName: body.lastName,
                     phone: normalizedPhone,
