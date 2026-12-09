@@ -6,7 +6,8 @@ import {trafficSourceIcons} from "@/app/lib/trafficSources";
 import {MdEdit} from "react-icons/md";
 import ToolTip from "@/app/components/ToolTip";
 import type {TrafficSource} from "@prisma/client";
-import {FiFileText} from "react-icons/fi";
+import {FiCopy, FiFileText} from "react-icons/fi";
+import toast from "react-hot-toast";
 import {BsBoxes} from "react-icons/bs";
 
 
@@ -67,7 +68,20 @@ const OrderCard = ({order, onEdit}: Props) => {
                 </div>
                 <div className="min-w-0 sm:text-right">
                     <p className="font-medium text-gray-900">{order.lastName} {order.firstName}</p>
-                    {order.phone && <a href={`tel:${order.phone}`} className="mt-2 block text-base text-gray-700 transition hover:text-gray-950">{order.phone}</a>}
+                    {order.phone && (
+                        <button
+                            type="button"
+                            className="-mx-2 mt-1 inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-base text-gray-700 transition hover:bg-gray-200 sm:-mr-2"
+                            onClick={async () => {
+                                if (!order.phone) return
+                                await navigator.clipboard.writeText(order.phone)
+                                toast.success("Номер телефону скопійовано")
+                            }}
+                        >
+                            {order.phone}
+                            <FiCopy className="size-3.5 text-gray-500"/>
+                        </button>
+                    )}
                     {order.email && <a href={`mailto:${order.email}`} className="mt-1 block truncate text-base text-gray-600 transition hover:text-gray-950">{order.email}</a>}
                 </div>
             </div>
