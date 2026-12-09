@@ -16,7 +16,7 @@ const revenueOrderFilter = Prisma.sql`
 const cashOnDeliveryFullAmount = Prisma.sql`GREATEST(COALESCE("itemsAmount", "totalAmount"), 0)`;
 const cashOnDeliveryPrepayment = Prisma.sql`
     CASE
-        WHEN "status"::text = 'DELIVERED' THEN LEAST("totalAmount", ${MIN_COD_PREPAYMENT})
+        WHEN "status"::text = 'DELIVERED' THEN COALESCE("prepaymentAmount", LEAST("totalAmount", ${MIN_COD_PREPAYMENT}))
         ELSE "totalAmount"
     END
 `;
@@ -218,6 +218,7 @@ async function getRevenueSummary(start: Date, end: Date) {
                 o."paymentMethod",
                 o."paymentSource",
                 o."totalAmount",
+                o."prepaymentAmount",
                 o."isWholesale",
                 SUM(oi."price" * oi."quantity") AS "itemsAmount"
             FROM "Order" o
@@ -226,7 +227,7 @@ async function getRevenueSummary(start: Date, end: Date) {
               AND o."createdAt" >= ${start}
               AND o."createdAt" < ${end}
               AND ${revenueOrderFilter}
-            GROUP BY o."id", o."status", o."paymentMethod", o."paymentSource", o."totalAmount", o."isWholesale"
+            GROUP BY o."id", o."status", o."paymentMethod", o."paymentSource", o."totalAmount", o."prepaymentAmount", o."isWholesale"
         )
         SELECT
             COALESCE(SUM(${orderRevenueAmount}), 0)::double precision AS revenue,
@@ -340,6 +341,7 @@ export async function getStats(period: MonthRange): Promise<MonthlyStats> {
                     o."paymentMethod",
                     o."paymentSource",
                     o."totalAmount",
+                    o."prepaymentAmount",
                     SUM(oi."price" * oi."quantity") AS "itemsAmount"
                 FROM "Order" o
                 LEFT JOIN "OrderItem" oi ON oi."orderId" = o."id"
@@ -347,7 +349,7 @@ export async function getStats(period: MonthRange): Promise<MonthlyStats> {
                   AND o."createdAt" >= ${range.start}
                   AND o."createdAt" < ${range.end}
                   AND ${revenueOrderFilter}
-                GROUP BY o."id", o."createdAt", o."status", o."paymentMethod", o."paymentSource", o."totalAmount"
+                GROUP BY o."id", o."createdAt", o."status", o."paymentMethod", o."paymentSource", o."totalAmount", o."prepaymentAmount"
             )
             SELECT
                 TO_CHAR("createdAt" AT TIME ZONE 'UTC' AT TIME ZONE ${BUSINESS_TIME_ZONE}, 'YYYY-MM-DD') AS date,

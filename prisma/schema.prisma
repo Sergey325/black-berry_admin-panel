@@ -170,6 +170,7 @@ model Order {
   checkboxAfterpaymentReceiptUrl String?
   isWholesale                    Boolean        @default(false)
   paymentSource                  PaymentSource
+  prepaymentAmount               Float?
   PromoCode                      PromoCode?     @relation(fields: [promoCodeId], references: [id])
   items                          OrderItem[]
 }

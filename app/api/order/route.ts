@@ -8,7 +8,7 @@ import {randomUUID} from "node:crypto";
 import {fiscalizeStorefrontOrder} from "@/app/lib/storefrontFiscalization";
 import {notifyStorefrontOrderTelegram} from "@/app/lib/storefrontOrderTelegram";
 import {tryInvalidateStorefrontCache} from "@/app/lib/storefrontCache";
-import {calculateCodPrepayment, MIN_COD_PREPAYMENT} from "@/app/lib/orderTotal";
+import {calculateCodPrepayment} from "@/app/lib/orderTotal";
 import {type OrderItemData, OrderItemError, resolveOrderProductSize, updateOrderStock} from "@/app/lib/orderItems";
 
 type ManualOrderRequest = FormValuesOrder & {
@@ -53,9 +53,9 @@ export async function POST(request: Request) {
         const prepaymentAmount = body.prepaymentAmount ?? calculateCodPrepayment(totalAmount, Number(process.env.COD_PREPAYMENT_PERCENT));
         if (paymentMethod === PaymentMethod.CASH_ON_DELIVERY && (
             typeof prepaymentAmount !== "number" || !Number.isFinite(prepaymentAmount)
-            || prepaymentAmount < MIN_COD_PREPAYMENT || Math.round(prepaymentAmount * 100) >= Math.round(totalAmount * 100)
+            || Math.round(prepaymentAmount * 100) < 1 || Math.round(prepaymentAmount * 100) >= Math.round(totalAmount * 100)
         )) {
-            return NextResponse.json({error: `Передоплата має бути не меншою за ${MIN_COD_PREPAYMENT} грн та меншою за суму замовлення`}, {status: 400});
+            return NextResponse.json({error: "Передоплата має бути більшою за 0 грн та меншою за суму замовлення"}, {status: 400});
         }
         const paidAmount = paymentMethod === PaymentMethod.CASH_ON_DELIVERY
             ? Math.round(prepaymentAmount * 100) / 100
@@ -88,6 +88,7 @@ export async function POST(request: Request) {
                     status: "PAID",
                     publicToken: randomUUID(),
                     totalAmount: paidAmount,
+                    prepaymentAmount: paymentMethod === PaymentMethod.CASH_ON_DELIVERY ? paidAmount : null,
                     firstName,
                     lastName,
                     phone: normalizedPhone,

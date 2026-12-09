@@ -213,6 +213,9 @@ export async function PATCH(
                 where: {id, updatedAt: existingOrder.updatedAt},
                 data: {
                     totalAmount: paidAmount,
+                    ...(existingOrder.status !== OrderStatus.DELIVERED ? {
+                        prepaymentAmount: body.paymentMethod === PaymentMethod.CASH_ON_DELIVERY ? paidAmount : null,
+                    } : {}),
                     ...(newOrderDate ? {createdAt: getOrderDateEnd(newOrderDate)} : {}),
                     firstName: body.firstName,
                     lastName: body.lastName,

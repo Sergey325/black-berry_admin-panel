@@ -336,12 +336,11 @@ const AddOrder = ({products: initialProducts, order, codPrepaymentPercent}: Prop
 
         if (data.paymentMethod === "CASH_ON_DELIVERY" && !isDeliveredOrder && (
             !Number.isFinite(prepaymentAmount) || Math.round(prepaymentAmount * 100) < 1
-            || (!order && prepaymentAmount < MIN_COD_PREPAYMENT)
             || Math.round(prepaymentAmount * 100) >= Math.round(totalAmount * 100)
         )) {
             setError("prepaymentAmount", {
                 type: "manual",
-                message: `Передоплата має бути не меншою за ${MIN_COD_PREPAYMENT} грн та меншою за суму замовлення`,
+                message: "Передоплата має бути більшою за 0 грн та меншою за суму замовлення",
             });
             return;
         }
@@ -486,15 +485,15 @@ const AddOrder = ({products: initialProducts, order, codPrepaymentPercent}: Prop
                                             name="prepaymentAmount"
                                             rules={{
                                                 validate: (value) => paymentMethod !== "CASH_ON_DELIVERY" || value == null
-                                                    || (Number.isFinite(value) && value >= MIN_COD_PREPAYMENT)
-                                                    || `Мінімальна передоплата — ${MIN_COD_PREPAYMENT} грн`,
+                                                    || (Number.isFinite(value) && Math.round(value * 100) >= 1)
+                                                    || "Передоплата має бути більшою за 0 грн",
                                             }}
                                             render={({field}) => (
                                                 <input
                                                     id="prepayment-amount"
                                                     type="number"
                                                     inputMode="decimal"
-                                                    min={MIN_COD_PREPAYMENT}
+                                                    min={0.01}
                                                     step={0.01}
                                                     max={Math.max(0, totalAmount - 0.01)}
                                                     name={field.name}
@@ -513,7 +512,7 @@ const AddOrder = ({products: initialProducts, order, codPrepaymentPercent}: Prop
                                             )}
                                         />
                                         <p id="prepayment-description" className="text-sm text-gray-600">
-                                            Залиште порожнім для автоматичного розрахунку: {codPrepaymentPercent}%, округлення вгору до десятків, мінімум {MIN_COD_PREPAYMENT} грн. Зараз: {automaticPrepaymentAmount.toLocaleString("uk-UA")} грн.
+                                            Будь-яка сума більша за 0 та менша за суму замовлення. Залиште порожнім для автоматичного розрахунку: {codPrepaymentPercent}%, округлення вгору до десятків, мінімум {MIN_COD_PREPAYMENT} грн. Зараз: {automaticPrepaymentAmount.toLocaleString("uk-UA")} грн.
                                         </p>
                                     </>
 
