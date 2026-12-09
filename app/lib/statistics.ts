@@ -16,7 +16,11 @@ const revenueOrderFilter = Prisma.sql`
 const cashOnDeliveryFullAmount = Prisma.sql`GREATEST(COALESCE("itemsAmount", "totalAmount"), 0)`;
 const cashOnDeliveryPrepayment = Prisma.sql`
     CASE
-        WHEN "status"::text = 'DELIVERED' THEN COALESCE("prepaymentAmount", LEAST("totalAmount", ${MIN_COD_PREPAYMENT}))
+        WHEN "status"::text = 'DELIVERED' THEN
+            CASE
+                WHEN "prepaymentAmount" IS NOT NULL AND "prepaymentAmount" < ${cashOnDeliveryFullAmount} THEN "prepaymentAmount"
+                ELSE LEAST("totalAmount", ${MIN_COD_PREPAYMENT})
+            END
         ELSE "totalAmount"
     END
 `;
