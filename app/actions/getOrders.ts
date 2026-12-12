@@ -108,21 +108,23 @@ async function getOrderProducts(items: {productId: number | null; isCustom: bool
     return new Map(products.map(product => [product.id, product]));
 }
 
-function enrichOrderItems<T extends {productId: number | null; isCustom: boolean; color: string | null; colorName: string | null; colorCode: string | null}>(
+function enrichOrderItems<T extends {productId: number | null; isCustom: boolean; color: string | null; colorName: string | null; colorCode: string | null; ProductSize: {productColorId: number} | null}>(
     items: T[],
     products: Awaited<ReturnType<typeof getOrderProducts>>,
 ) {
-    return items.map(item => {
+    return items.map(({ProductSize, ...item}) => {
         const product = !item.isCustom && item.productId !== null ? products.get(item.productId) : undefined;
-        const productColor = product?.colors.find(color => item.colorCode
+        const productSizeColorId = ProductSize?.productColorId ?? null;
+        const matchedColors = productSizeColorId !== null ? [] : product?.colors.filter(color => item.colorCode
             ? color.colorCode === item.colorCode
             : item.colorName !== null && item.color !== null && color.colorName === item.colorName && color.color === item.color
-        );
+        ) ?? [];
 
         return {
             ...item,
             product: product ? {id: product.id, slug: product.slug, category: product.category} : null,
-            productColorId: productColor?.id ?? null,
+            productColorId: productSizeColorId ?? (matchedColors.length === 1 ? matchedColors[0].id : null),
+            productSizeColorId,
         };
     });
 }
@@ -140,10 +142,7 @@ export async function getOrderById(orderId: number): Promise<IOrder | null> {
 
         return {
             ...order,
-            items: enrichOrderItems(order.items, products).map(({ProductSize, ...item}) => ({
-                ...item,
-                productSizeColorId: ProductSize?.productColorId ?? null,
-            })),
+            items: enrichOrderItems(order.items, products),
         };
     } catch (error: unknown) {
         throw error instanceof Error ? error : new Error("Failed to get order")
@@ -156,7 +155,7 @@ export async function getOrders(params?: IOrdersParams, cursor?: IOrdersCursor):
         const filters = getOrderFilters(params);
         const pageQuery = getOrderPageQuery(params, cursor);
         const {searchId} = filters;
-        const include = {items: true} as const;
+        const include = {items: {include: {ProductSize: {select: {productColorId: true}}}}} as const;
         const [exactOrder, otherOrders] = await Promise.all([
             !cursor && searchId !== undefined
                 ? prisma.order.findUnique({where: {id: searchId, AND: [filters.where]}, include})

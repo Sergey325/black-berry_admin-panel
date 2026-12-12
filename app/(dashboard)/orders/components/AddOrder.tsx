@@ -156,9 +156,7 @@ const AddOrder = ({products: initialProducts, order, codPrepaymentPercent}: Prop
             items: order?.items.map((item) => ({
                 orderItemId: item.id,
                 productId: item.productId,
-                productColorId: item.productSizeColorId ?? products.find(({id}) => id === item.productId)?.colors.find((color) => (
-                    item.colorCode ? color.colorCode === item.colorCode : color.colorName === item.colorName && color.color === item.color
-                ))?.id ?? null,
+                productColorId: item.productColorId,
                 name: item.name,
                 color: item.color ?? "",
                 colorName: item.colorName ?? "",
