@@ -148,7 +148,7 @@ const AddOrder = ({products: initialProducts, order, codPrepaymentPercent}: Prop
             ttnNumber: order?.ttnNumber ?? "",
             orderDate: order ? getOrderDateKey(order.createdAt) : undefined,
             paymentMethod: order?.paymentMethod ?? "MONOBANK",
-            prepaymentAmount: null,
+            prepaymentAmount: order?.paymentMethod === "CASH_ON_DELIVERY" && order.status !== "DELIVERED" ? order.totalAmount : null,
             isWholesale: order?.isWholesale ?? false,
             createFiscalReceipt: !order,
             paymentSource: order?.paymentSource ?? "MONOBANK",
@@ -250,9 +250,8 @@ const AddOrder = ({products: initialProducts, order, codPrepaymentPercent}: Prop
 
     const totalAmount = watchedItems?.reduce((acc, item) => acc + (item?.price ?? 0) * (item?.quantity ?? 0), 0) ?? 0;
     const automaticPrepaymentAmount = calculateCodPrepayment(Number.isFinite(totalAmount) ? Math.max(0, totalAmount) : 0, codPrepaymentPercent);
-    const prepaymentAmount = order?.paymentMethod === "CASH_ON_DELIVERY" && order.status !== "DELIVERED"
-        ? order.totalAmount
-        : manualPrepaymentAmount ?? automaticPrepaymentAmount;
+    const hasSavedPrepayment = order?.paymentMethod === "CASH_ON_DELIVERY" && order.status !== "DELIVERED";
+    const prepaymentAmount = manualPrepaymentAmount ?? (hasSavedPrepayment ? order.totalAmount : automaticPrepaymentAmount);
     const isDeliveredOrder = order?.status === "DELIVERED";
 
     const saveOrder = async (data: FormValuesOrder, confirmDocuments?: string, skipTtnCreation?: boolean) => {
@@ -473,10 +472,7 @@ const AddOrder = ({products: initialProducts, order, codPrepaymentPercent}: Prop
                     {paymentMethod === "CASH_ON_DELIVERY" && !isDeliveredOrder && (
                         <div className="mt-4 flex w-full">
                             <div className="w-full">
-                                {order ? (
-                                    <p className="text-base font-medium text-gray-900">Передоплата: {prepaymentAmount.toLocaleString("uk-UA")} грн</p>
-                                ) : (
-                                    <>
+                                <>
                                         <label htmlFor="prepayment-amount" className="text-base font-medium text-gray-700">Передоплата (грн)</label>
                                         <Controller
                                             control={control}
@@ -510,11 +506,11 @@ const AddOrder = ({products: initialProducts, order, codPrepaymentPercent}: Prop
                                             )}
                                         />
                                         <p id="prepayment-description" className="text-sm text-gray-600">
-                                            Будь-яка сума більша за 0 та менша за суму замовлення. Залиште порожнім для автоматичного розрахунку: {codPrepaymentPercent}%, округлення вгору до десятків, мінімум {MIN_COD_PREPAYMENT} грн. Зараз: {automaticPrepaymentAmount.toLocaleString("uk-UA")} грн.
+                                            Будь-яка сума більша за 0 та менша за суму замовлення. {hasSavedPrepayment
+                                                ? `Залиште порожнім, щоб зберегти поточну передоплату: ${prepaymentAmount.toLocaleString("uk-UA")} грн.`
+                                                : `Залиште порожнім для автоматичного розрахунку: ${codPrepaymentPercent}%, округлення вгору до десятків, мінімум ${MIN_COD_PREPAYMENT} грн. Зараз: ${automaticPrepaymentAmount.toLocaleString("uk-UA")} грн.`}
                                         </p>
-                                    </>
-
-                                )}
+                                </>
                                 {errors.prepaymentAmount && <p id="prepayment-error" className="text-sm text-red-500">{errors.prepaymentAmount.message}</p>}
                             </div>
 

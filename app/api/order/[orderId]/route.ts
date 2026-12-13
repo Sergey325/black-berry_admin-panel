@@ -150,15 +150,19 @@ export async function PATCH(
                 throw new OrderItemError("Дата замовлення не може бути в майбутньому");
             }
 
+            if (body.prepaymentAmount != null && (typeof body.prepaymentAmount !== "number" || !Number.isFinite(body.prepaymentAmount))) {
+                throw new OrderItemError("Некоректна сума передоплати");
+            }
+            const requestedPrepayment = body.prepaymentAmount == null ? null : Math.round(body.prepaymentAmount * 100) / 100;
             const paidAmount = body.paymentMethod === PaymentMethod.CASH_ON_DELIVERY && existingOrder.status !== OrderStatus.DELIVERED
-                ? existingOrder.paymentMethod === PaymentMethod.CASH_ON_DELIVERY
+                ? requestedPrepayment ?? (existingOrder.paymentMethod === PaymentMethod.CASH_ON_DELIVERY
                     ? existingOrder.totalAmount
-                    : calculateCodPrepayment(itemsSubtotal, Number(process.env.COD_PREPAYMENT_PERCENT))
+                    : calculateCodPrepayment(itemsSubtotal, Number(process.env.COD_PREPAYMENT_PERCENT)))
                 : itemsSubtotal;
 
             if (body.paymentMethod === PaymentMethod.CASH_ON_DELIVERY && existingOrder.status !== OrderStatus.DELIVERED
-                && Math.round(paidAmount * 100) >= Math.round(itemsSubtotal * 100)) {
-                throw new OrderItemError("Передоплата має бути меншою за суму замовлення");
+                && (Math.round(paidAmount * 100) < 1 || Math.round(paidAmount * 100) >= Math.round(itemsSubtotal * 100))) {
+                throw new OrderItemError("Передоплата має бути більшою за 0 грн та меншою за суму замовлення");
             }
 
             const next = {
