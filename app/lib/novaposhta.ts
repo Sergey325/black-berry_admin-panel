@@ -80,7 +80,25 @@ export async function getStatusDocuments(
 
     return result.data;
 }
-//
+
+export async function getTtnMarkingPdf(ttnNumber: string): Promise<ArrayBuffer> {
+    const apiKey = process.env.NOVA_POSHTA_API_KEY;
+    if (!apiKey) throw new Error("NOVA_POSHTA_API_KEY is not configured");
+    if (!/^\d{14}$/.test(ttnNumber)) throw new Error("Некоректний номер ТТН");
+
+    const response = await fetch(
+        `https://my.novaposhta.ua/orders/printMarking100x100/orders[]/${ttnNumber}/type/pdf/apiKey/${apiKey}`,
+        {signal: AbortSignal.timeout(15_000)},
+    );
+
+    if (!response.ok) throw new Error(`Nova Poshta API returned HTTP ${response.status}`);
+    if (!response.headers.get("content-type")?.includes("pdf")) {
+        throw new Error("Нова пошта не повернула наклейку");
+    }
+
+    return response.arrayBuffer();
+}
+
 async function getOrCreateRecipient({
     firstName,
     lastName,

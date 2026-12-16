@@ -6,7 +6,7 @@ import {trafficSourceIcons} from "@/app/lib/trafficSources";
 import {MdEdit} from "react-icons/md";
 import ToolTip from "@/app/components/ToolTip";
 import type {TrafficSource} from "@prisma/client";
-import {FiCopy, FiFileText} from "react-icons/fi";
+import {FiCopy, FiFileText, FiPrinter} from "react-icons/fi";
 import toast from "react-hot-toast";
 import {BsBoxes} from "react-icons/bs";
 
@@ -49,6 +49,21 @@ const OrderCard = ({order, onEdit}: Props) => {
                             order.trafficSource &&
                             <ToolTip label={trafficSourceIcons[order.trafficSource].label}>
                                 <TrafficSourceIcon trafficSource={order.trafficSource}/>
+                            </ToolTip>
+                        }
+
+                        {
+                            order.ttnNumber &&
+                            <ToolTip label="Друк наклейки ТТН">
+                                <a
+                                    href={`/api/order/${order.id}/ttn-marking`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex size-8 items-center justify-center rounded-lg text-gray-500 transition hover:bg-gray-100 hover:text-gray-900"
+                                    aria-label="Друк наклейки ТТН"
+                                >
+                                    <FiPrinter className="size-5"/>
+                                </a>
                             </ToolTip>
                         }
 
