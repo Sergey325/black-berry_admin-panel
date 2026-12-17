@@ -6,6 +6,7 @@ import {trafficSourceIcons} from "@/app/lib/trafficSources";
 import {MdEdit} from "react-icons/md";
 import ToolTip from "@/app/components/ToolTip";
 import type {TrafficSource} from "@prisma/client";
+import {useRouter} from "next/navigation";
 import {FiCopy, FiFileText, FiPrinter} from "react-icons/fi";
 import toast from "react-hot-toast";
 import {BsBoxes} from "react-icons/bs";
@@ -27,6 +28,12 @@ const TrafficSourceIcon = ({trafficSource}: {trafficSource: TrafficSource | null
 };
 
 const OrderCard = ({order, onEdit}: Props) => {
+    const router = useRouter();
+
+    const refreshOnReturn = () => {
+        window.addEventListener("focus", () => router.refresh(), {once: true});
+    };
+
     return (
         <article className="rounded-xl border border-gray-200 bg-white shadow-sm">
             <div className="grid gap-4 border-b border-gray-200 px-4 py-4 sm:grid-cols-2 md:px-5">
@@ -59,6 +66,7 @@ const OrderCard = ({order, onEdit}: Props) => {
                                     href={`/api/order/${order.id}/ttn-marking`}
                                     target="_blank"
                                     rel="noopener noreferrer"
+                                    onClick={refreshOnReturn}
                                     className="inline-flex size-8 items-center justify-center rounded-lg text-gray-500 transition hover:bg-gray-100 hover:text-gray-900"
                                     aria-label="Друк наклейки ТТН"
                                 >
@@ -102,14 +110,14 @@ const OrderCard = ({order, onEdit}: Props) => {
             </div>
             <div className="grid gap-5 p-4 md:p-5 xl:grid-cols-[minmax(0,1fr)_320px]">
                 <div className="flex min-w-0 flex-col">
-                    <div className="hidden grid-cols-[minmax(0,1fr)_110px_90px_120px] gap-3 border-b border-gray-200 pb-3 text-sm font-medium text-gray-600 md:grid">
+                    <div className="hidden grid-cols-[minmax(0,1fr)_120px] gap-3 border-b border-gray-200 pb-3 text-sm font-medium text-gray-600 md:grid">
                         <span>Товар</span>
                         <span className="text-center">Ціна</span>
-                        <span className="text-center">Кількість</span>
-                        <span className="text-right">Усього</span>
                     </div>
                     <div className="divide-y divide-gray-100">
-                        {order.items.map(orderItem => <OrderItem key={orderItem.id} orderItem={orderItem}/>) }
+                        {order.items.flatMap(orderItem => Array.from({length: Math.max(orderItem.quantity, 1)}, (_, index) => (
+                            <OrderItem key={`${orderItem.id}-${index}`} orderItem={orderItem}/>
+                        )))}
                     </div>
                     {order.comment && (
                         <div className="mt-4 rounded-lg bg-gray-50 px-4 py-3">

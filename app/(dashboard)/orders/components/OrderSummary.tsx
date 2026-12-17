@@ -98,7 +98,7 @@ const OrderSummary = ({order}: Props) => {
                 </div>
                 <div className="flex items-center justify-between gap-4">
                     <p className="text-gray-600">Статус</p>
-                    <Dropdown options={statusOptions} defaultValue={order.status} buttonClassName="py-1.5! px-3!" className="max-w-[160px]"/>
+                    <Dropdown options={statusOptions} value={order.status} buttonClassName="py-1.5! px-3!" className="max-w-[160px]"/>
                 </div>
                 <div className="flex items-start justify-between gap-4">
                     <span className="text-gray-600">Спосіб оплати</span>
