@@ -102,6 +102,7 @@ export type OrderItem = {
     quantity: number;
     imageUrl: string;
     isCustom: boolean;
+    isLined: boolean;
 };
 
 export interface PromoCodeDetails {

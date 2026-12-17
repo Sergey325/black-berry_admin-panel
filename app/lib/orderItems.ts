@@ -105,6 +105,7 @@ export async function reconcileOrderItems(transaction: Prisma.TransactionClient,
             size: item.size.trim() || null,
             imageUrl: item.imageUrl.trim() || null,
             isCustom: item.isCustom,
+            isLined: item.isLined,
         };
         const sameVariant = previous && previous.productId === data.productId
             && previous.color === data.color && previous.colorCode === data.colorCode

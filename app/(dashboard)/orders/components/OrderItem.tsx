@@ -46,6 +46,7 @@ const OrderItem = ({orderItem}: Props) => {
                         <span className="break-words">{orderItem.name}</span>
                     )}
                     {orderItem.isCustom && <span className="rounded bg-amber-100 px-1.5 py-1 text-xs text-center font-medium text-amber-800 text-nowrap">Додано власноруч</span>}
+                    {orderItem.isLined && <span className="rounded bg-blue-100 px-1.5 py-0.5 text-sm text-center font-medium text-blue-800 text-nowrap">З підкладкою</span>}
                     {orderItem.colorName && <span className="rounded bg-gray-100 px-1.5 py-0.5 text-sm text-gray-700 text-nowrap">{orderItem.colorName}</span>}
                     {orderItem.size && <span className="rounded bg-gray-100 px-1.5 py-0.5 text-sm text-gray-700 text-nowrap">{orderItem.size}</span>}
                     {orderItem.colorCode && <span className="rounded bg-gray-100 px-1.5 py-0.5 text-sm text-gray-700 text-nowrap">Код кольору: {orderItem.colorCode}</span>}

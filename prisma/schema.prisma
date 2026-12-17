@@ -189,6 +189,7 @@ model OrderItem {
   productSizeId Int?
   colorCode     String?
   isCustom      Boolean      @default(false)
+  isLined       Boolean      @default(false)
   order         Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
   ProductSize   ProductSize? @relation(fields: [productSizeId], references: [id])
 

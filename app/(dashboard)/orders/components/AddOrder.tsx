@@ -15,6 +15,7 @@ import SearchSelect, {SearchSelectOption} from "@/app/components/SearchSelect";
 import ImagesUpload from "@/app/components/ImagesUpload";
 import {FiPlus} from "react-icons/fi";
 import Dropdown from "@/app/components/DropDown";
+import CheckBox from "@/app/components/CheckBox";
 import type {IOrder} from "@/app/actions/getOrders";
 import type {PaymentSource, TrafficSource} from "@prisma/client";
 import Loader from "@/app/components/Loader";
@@ -166,6 +167,7 @@ const AddOrder = ({products: initialProducts, order, codPrepaymentPercent}: Prop
                 quantity: item.quantity,
                 imageUrl: item.imageUrl ?? "",
                 isCustom: item.isCustom,
+                isLined: item.isLined,
             })) ?? [],
         },
     });
@@ -227,6 +229,7 @@ const AddOrder = ({products: initialProducts, order, codPrepaymentPercent}: Prop
             quantity: 1,
             imageUrl: firstColor.images[0]?.url ?? "",
             isCustom: false,
+            isLined: false,
         });
         clearErrors("items");
     };
@@ -244,6 +247,7 @@ const AddOrder = ({products: initialProducts, order, codPrepaymentPercent}: Prop
             quantity: 1,
             imageUrl: "",
             isCustom: true,
+            isLined: false,
         });
         clearErrors("items");
     };
@@ -730,6 +734,13 @@ const AddOrder = ({products: initialProducts, order, codPrepaymentPercent}: Prop
                                     </div>
 
                                 </div>
+                                <Controller
+                                    control={control}
+                                    name={`items.${index}.isLined`}
+                                    render={({field}) => (
+                                        <CheckBox label="З підкладкою" checked={field.value} onChange={field.onChange}/>
+                                    )}
+                                />
                                 {isCustom && (
                                     <div className="flex flex-col gap-2">
                                         <label className="text-sm font-medium text-gray-700">Зображення</label>

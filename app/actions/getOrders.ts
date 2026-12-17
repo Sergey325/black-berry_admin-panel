@@ -26,6 +26,7 @@ export interface IOrderItem {
     size: string | null;
     imageUrl: string | null;
     isCustom: boolean;
+    isLined: boolean;
 }
 
 export interface IOrder {

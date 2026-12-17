@@ -78,6 +78,7 @@ export async function POST(request: Request) {
                     size: item.size.trim() || null,
                     imageUrl: item.imageUrl.trim() || null,
                     isCustom: item.isCustom,
+                    isLined: item.isLined,
                 });
             }
 
