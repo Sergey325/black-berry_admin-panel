@@ -27,7 +27,11 @@ type OrderUpdateRequest = FormValuesOrder & {
 
 type OrderPatchRequest = {
     status: OrderStatus;
+} | {
+    workerId: number | null;
 } | OrderUpdateRequest;
+
+const workerAssignableStatuses: readonly OrderStatus[] = [OrderStatus.PAID, OrderStatus.MANUFACTURING, OrderStatus.PACKED];
 
 const orderStatuses = new Set<string>(Object.values(OrderStatus));
 
@@ -79,6 +83,7 @@ export async function PATCH(
                         paymentMethod: true,
                         totalAmount: true,
                         updatedAt: true,
+                        packedAt: true,
                         items: {select: {price: true, quantity: true}},
                     },
                 });
@@ -87,10 +92,47 @@ export async function PATCH(
                     where: {id, status: order.status, paidAt: order.paidAt, paymentMethod: order.paymentMethod, totalAmount: order.totalAmount, updatedAt: order.updatedAt},
                     data: {
                         ...getOrderStatusUpdate(order, body.status),
+                        ...(body.status === OrderStatus.PACKED && order.packedAt === null ? {packedAt: new Date()} : {}),
                         ...(body.status === OrderStatus.DELIVERED && order.paymentMethod === PaymentMethod.CASH_ON_DELIVERY
                             ? {totalAmount: getOrderFullAmount(order)}
                             : {}),
                     },
+                });
+                if (result.count !== 1) throw new OrderStatusError("Замовлення змінилося. Оновіть сторінку");
+            });
+
+            return NextResponse.json(null, {status: 200});
+        }
+
+        if ("workerId" in body) {
+            const workerId = body.workerId;
+            if (workerId !== null && (!Number.isInteger(workerId) || workerId <= 0)) {
+                return NextResponse.json({error: "Invalid worker ID"}, {status: 400});
+            }
+
+            await prisma.$transaction(async (transaction) => {
+                const order = await transaction.order.findUnique({
+                    where: {id},
+                    select: {status: true, workerId: true, updatedAt: true},
+                });
+                if (!order) throw new Error("Order not found");
+                if (!workerAssignableStatuses.includes(order.status)) {
+                    throw new OrderStatusError("Працівника можна призначити лише оплаченому замовленню до відправлення");
+                }
+                if (workerId === order.workerId) return;
+                if (workerId !== null) {
+                    const worker = await transaction.worker.findUnique({where: {id: workerId}, select: {isActive: true}});
+                    if (!worker?.isActive) throw new OrderStatusError("Працівника не знайдено або його деактивовано");
+                }
+
+                const status = workerId !== null && order.status === OrderStatus.PAID
+                    ? OrderStatus.MANUFACTURING
+                    : workerId === null && order.status === OrderStatus.MANUFACTURING
+                        ? OrderStatus.PAID
+                        : order.status;
+                const result = await transaction.order.updateMany({
+                    where: {id, status: order.status, workerId: order.workerId, updatedAt: order.updatedAt},
+                    data: {workerId, workerAssignedAt: workerId === null ? null : new Date(), status},
                 });
                 if (result.count !== 1) throw new OrderStatusError("Замовлення змінилося. Оновіть сторінку");
             });

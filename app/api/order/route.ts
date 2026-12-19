@@ -9,7 +9,7 @@ import {fiscalizeStorefrontOrder} from "@/app/lib/storefrontFiscalization";
 import {notifyStorefrontOrderTelegram} from "@/app/lib/storefrontOrderTelegram";
 import {tryInvalidateStorefrontCache} from "@/app/lib/storefrontCache";
 import {calculateCodPrepayment} from "@/app/lib/orderTotal";
-import {type OrderItemData, OrderItemError, resolveOrderProductSize, updateOrderStock} from "@/app/lib/orderItems";
+import {getManufacturingPrices, type OrderItemData, OrderItemError, resolveOrderProductSize, updateOrderStock} from "@/app/lib/orderItems";
 
 type ManualOrderRequest = FormValuesOrder & {
     warehouseNumber: number | null;
@@ -64,10 +64,12 @@ export async function POST(request: Request) {
 
         const {order, changedSizeIds} = await prisma.$transaction(async (tx) => {
             const orderItems: OrderItemData[] = [];
+            const manufacturingPrices = await getManufacturingPrices(tx, items);
 
             for (const item of items) {
                 orderItems.push({
                     productId: item.isCustom ? null : item.productId,
+                    manufacturingPrice: item.isCustom || item.productId == null ? null : manufacturingPrices.get(item.productId) ?? null,
                     productSizeId: item.isCustom ? null : await resolveOrderProductSize(tx, item),
                     name: item.name.trim(),
                     price: item.price,

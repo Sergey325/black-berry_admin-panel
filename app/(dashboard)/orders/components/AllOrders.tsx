@@ -3,7 +3,10 @@ import {orderStatuses} from "@/app/(dashboard)/orders/components/OrderSummary";
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {useRouter, useSearchParams} from "next/navigation";
 import qs from "query-string";
-import {FiPlus} from "react-icons/fi";
+import {FiPlus, FiUsers} from "react-icons/fi";
+import type {IWorker} from "@/app/actions/getWorkers";
+import ToolTip from "@/app/components/ToolTip";
+import WorkersPanel from "@/app/(dashboard)/orders/components/WorkersPanel";
 import {AiOutlineLoading} from "react-icons/ai";
 import {formatDate, getOrderDateKey} from "@/app/utils/formatDate";
 import OrderCard from "@/app/(dashboard)/orders/components/OrderCard";
@@ -16,26 +19,38 @@ type Props = {
     initialPage: IOrdersPage;
     version: string;
     filters: IOrdersParams;
+    workers: IWorker[];
     onAdd: () => void;
     onEdit: (order: IOrder) => void;
 };
 
-const AllOrders = ({initialPage, version, filters, onAdd, onEdit}: Props) => {
+const AllOrders = ({initialPage, version, filters, workers, onAdd, onEdit}: Props) => {
     const params = useSearchParams();
     const router = useRouter();
+    const [workersOpen, setWorkersOpen] = useState(false);
     const status = useMemo(() => {
         return params?.get("status") || "All";
     }, [params])
+    const workerFilter = params?.get("workerId") || "All";
 
     const statusOptions = orderStatuses.map((option) => ({
         ...option,
-        onClick: () => handleChangeStatusFilter(option.value),
+        onClick: () => handleChangeFilter("status", option.value),
     }));
 
-    const handleChangeStatusFilter = useCallback((statusValue: string) => {
+    const workerOptions = [
+        {value: "All", label: "Усі працівники", onClick: () => handleChangeFilter("workerId", "All")},
+        ...workers.map((worker) => ({
+            value: String(worker.id),
+            label: worker.isActive ? worker.name : `${worker.name} (неактивний)`,
+            onClick: () => handleChangeFilter("workerId", String(worker.id)),
+        })),
+    ];
+
+    const handleChangeFilter = useCallback((key: "status" | "workerId", value: string) => {
         let currentQuery = {}
 
-        if (status === statusValue) return null
+        if ((params?.get(key) || "All") === value) return null
 
         if(params){
             currentQuery = qs.parse(params.toString())
@@ -43,7 +58,7 @@ const AllOrders = ({initialPage, version, filters, onAdd, onEdit}: Props) => {
 
         const updatedQuery = {
             ...currentQuery,
-            status: statusValue
+            [key]: value === "All" && key === "workerId" ? null : value
         }
 
         const url = qs.stringifyUrl({
@@ -52,12 +67,12 @@ const AllOrders = ({initialPage, version, filters, onAdd, onEdit}: Props) => {
         }, {skipNull: true})
 
         router.push(url)
-    }, [params, router, status])
+    }, [params, router])
 
     return (
         <div className="flex flex-col gap-5">
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                <div className="flex w-full items-center gap-3 lg:min-w-fit">
+            <div className="flex flex-col gap-3 2xl:flex-row 2xl:items-center 2xl:justify-between">
+                <div className="flex w-full items-center gap-3 2xl:min-w-fit">
                     <SearchInput
                         searchParam="search"
                         placeholder="Пошук за №, ТТН, прізвищем, телефоном або email..."
@@ -71,28 +86,48 @@ const AllOrders = ({initialPage, version, filters, onAdd, onEdit}: Props) => {
                         <span className="hidden sm:inline">Додати замовлення</span>
                     </button>
                 </div>
-                <div className="flex w-full flex-col gap-3 sm:flex-row lg:w-fit">
+                <div className="flex w-full flex-col gap-3 md:flex-row md:flex-wrap md:justify-between 2xl:w-fit 2xl:flex-nowrap">
                     <OrderDateFilter/>
-                    <Dropdown
-                        options={[
-                            {
-                                value: "All",
-                                label: "Усі",
-                                onClick:function() {handleChangeStatusFilter("All")}
-                            },
-                            ...statusOptions,
-                        ]}
-                        defaultValue={status}
-                        buttonClassName="lg:min-w-[220px]"
-                    />
+                    <div className="flex w-full flex-col gap-3 md:w-auto md:flex-row">
+                        <Dropdown
+                            options={[
+                                {
+                                    value: "All",
+                                    label: "Усі",
+                                    onClick:function() {handleChangeFilter("status", "All")}
+                                },
+                                ...statusOptions,
+                            ]}
+                            defaultValue={status}
+                            className="md:w-44 md:shrink-0"
+                        />
+                        <div className="flex w-full min-w-0 items-center gap-2 md:w-60 md:shrink-0">
+                            <Dropdown
+                                options={workerOptions}
+                                defaultValue={workerFilter}
+                            />
+                            <ToolTip label="Працівники">
+                                <button
+                                    type="button"
+                                    onClick={() => setWorkersOpen(open => !open)}
+                                    aria-label="Керування працівниками"
+                                    aria-expanded={workersOpen}
+                                    className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-black text-white transition hover:bg-gray-800"
+                                >
+                                    <FiUsers className="size-5"/>
+                                </button>
+                            </ToolTip>
+                        </div>
+                    </div>
                 </div>
             </div>
-            <OrderResults key={version} initialPage={initialPage} filters={filters} onEdit={onEdit}/>
+            {workersOpen && <WorkersPanel workers={workers}/>}
+            <OrderResults key={version} initialPage={initialPage} filters={filters} workers={workers} onEdit={onEdit}/>
         </div>
     );
 };
 
-const OrderResults = ({initialPage, filters, onEdit}: Pick<Props, "initialPage" | "filters" | "onEdit">) => {
+const OrderResults = ({initialPage, filters, workers, onEdit}: Pick<Props, "initialPage" | "filters" | "workers" | "onEdit">) => {
     const params = useSearchParams();
     const router = useRouter();
     const status = params.get("status") || "All";
@@ -206,7 +241,7 @@ const OrderResults = ({initialPage, filters, onEdit}: Pick<Props, "initialPage" 
                             <div className="h-px flex-1 bg-gray-200" />
                         </div>
                         <div className="space-y-3">
-                            {orders.map(order => <OrderCard key={order.id} order={order} onEdit={onEdit}/>) }
+                            {orders.map(order => <OrderCard key={order.id} order={order} workers={workers} onEdit={onEdit}/>) }
                         </div>
                     </section>
                 );

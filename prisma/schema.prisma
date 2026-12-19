@@ -20,6 +20,7 @@ model Product {
   materialId                   Int?
   hasLining                    Boolean                        @default(false)
   position                     Int                            @default(0)
+  manufacturingPrice           Float                          @default(0)
   category                     Category?                      @relation(fields: [categoryId], references: [id])
   material                     Material?                      @relation(fields: [materialId], references: [id])
   colors                       ProductColor[]
@@ -171,27 +172,34 @@ model Order {
   isWholesale                    Boolean        @default(false)
   paymentSource                  PaymentSource
   prepaymentAmount               Float?
+  workerId                       Int?
+  workerAssignedAt               DateTime?
+  packedAt                       DateTime?
   PromoCode                      PromoCode?     @relation(fields: [promoCodeId], references: [id])
+  Worker                         Worker?        @relation(fields: [workerId], references: [id])
   items                          OrderItem[]
+
+  @@index([workerId])
 }
 
 model OrderItem {
-  id            Int          @id @default(autoincrement())
-  orderId       Int
-  productId     Int?
-  name          String
-  price         Float
-  quantity      Int
-  color         String?
-  size          String?
-  imageUrl      String?
-  colorName     String?
-  productSizeId Int?
-  colorCode     String?
-  isCustom      Boolean      @default(false)
-  isLined       Boolean      @default(false)
-  order         Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  ProductSize   ProductSize? @relation(fields: [productSizeId], references: [id])
+  id                 Int          @id @default(autoincrement())
+  orderId            Int
+  productId          Int?
+  name               String
+  price              Float
+  quantity           Int
+  color              String?
+  size               String?
+  imageUrl           String?
+  colorName          String?
+  productSizeId      Int?
+  colorCode          String?
+  isCustom           Boolean      @default(false)
+  isLined            Boolean      @default(false)
+  manufacturingPrice Float?
+  order              Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  ProductSize        ProductSize? @relation(fields: [productSizeId], references: [id])
 
   @@index([productSizeId])
 }
@@ -316,6 +324,14 @@ model NovaPoshtaWarehouseSync {
   total       Int       @default(0)
 }
 
+model Worker {
+  id        Int      @id @default(autoincrement())
+  name      String
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  Order     Order[]
+}
+
 enum Season {
   SUMMER
   WINTER
@@ -325,7 +341,8 @@ enum Season {
 enum OrderStatus {
   PENDING
   PAID
-  PROCESSING
+  MANUFACTURING
+  PACKED
   SHIPPED
   DELIVERED
   CANCELLED

@@ -1,5 +1,5 @@
 import {NextRequest, NextResponse} from "next/server";
-// import {OrderStatus} from "@prisma/client";
+import {OrderStatus} from "@prisma/client";
 import prisma from "@/app/lib/prisma";
 import {isAdminRequest, unauthorizedResponse} from "@/app/lib/adminApi";
 import {getTtnMarkingPdf} from "@/app/lib/novaposhta";
@@ -25,10 +25,10 @@ export async function GET(request: NextRequest, {params}: {params: Promise<Param
 
         const pdf = await getTtnMarkingPdf(order.ttnNumber);
 
-        // await prisma.order.updateMany({
-        //     where: {id, status: OrderStatus.PAID},
-        //     data: {status: OrderStatus.SHIPPED},
-        // });
+        await prisma.order.updateMany({
+            where: {id, status: {in: [OrderStatus.PAID, OrderStatus.MANUFACTURING]}},
+            data: {status: OrderStatus.PACKED, packedAt: new Date()},
+        });
 
         return new NextResponse(pdf, {
             headers: {

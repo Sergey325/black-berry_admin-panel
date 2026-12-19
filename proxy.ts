@@ -8,7 +8,7 @@ export async function proxy(request: NextRequest) {
 
     const pathname = request.nextUrl.pathname;
     if (pathname.startsWith("/api/")) {
-        if (pathname === "/api/login" || pathname === "/api/cron/update-ttn-status") return NextResponse.next();
+        if (pathname === "/api/login" || pathname === "/api/cron/update-ttn-status" || pathname === "/api/cron/worker-payroll") return NextResponse.next();
         return payload ? NextResponse.next() : NextResponse.json({error: "Необхідна авторизація"}, {status: 401});
     }
     const isLoginPage = pathname === "/login";

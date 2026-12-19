@@ -6,14 +6,16 @@ import {trafficSourceIcons} from "@/app/lib/trafficSources";
 import {MdEdit} from "react-icons/md";
 import ToolTip from "@/app/components/ToolTip";
 import type {TrafficSource} from "@prisma/client";
-// import {useRouter} from "next/navigation";
+import {useRouter} from "next/navigation";
 import {FiCopy, FiFileText, FiPrinter} from "react-icons/fi";
 import toast from "react-hot-toast";
 import {BsBoxes} from "react-icons/bs";
+import type {IWorker} from "@/app/actions/getWorkers";
 
 
 type Props = {
     order: IOrder;
+    workers: IWorker[];
     onEdit: (order: IOrder) => void;
 };
 
@@ -27,12 +29,12 @@ const TrafficSourceIcon = ({trafficSource}: {trafficSource: TrafficSource | null
     return <Icon className={`size-4 shrink-0 ${className}`} aria-label={label}/>;
 };
 
-const OrderCard = ({order, onEdit}: Props) => {
-    // const router = useRouter();
-    //
-    // const refreshOnReturn = () => {
-    //     window.addEventListener("focus", () => router.refresh(), {once: true});
-    // };
+const OrderCard = ({order, workers, onEdit}: Props) => {
+    const router = useRouter();
+
+    const refreshOnReturn = () => {
+        window.addEventListener("focus", () => router.refresh(), {once: true});
+    };
 
     return (
         <article className="rounded-xl border border-gray-200 bg-white shadow-sm">
@@ -66,7 +68,7 @@ const OrderCard = ({order, onEdit}: Props) => {
                                     href={`/api/order/${order.id}/ttn-marking`}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    // onClick={refreshOnReturn}
+                                    onClick={refreshOnReturn}
                                     className="inline-flex size-8 items-center justify-center rounded-lg text-gray-500 transition hover:bg-gray-100 hover:text-gray-900"
                                     aria-label="Друк наклейки ТТН"
                                 >
@@ -159,7 +161,7 @@ const OrderCard = ({order, onEdit}: Props) => {
                         </div>
                     )}
                 </div>
-                <OrderSummary order={order}/>
+                <OrderSummary order={order} workers={workers}/>
             </div>
         </article>
     )

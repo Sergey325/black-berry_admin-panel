@@ -14,6 +14,7 @@ export type FormValuesProduct = {
     slug: string;
     description: string;
     price: number;
+    manufacturingPrice: number;
     discount: number | null;
     hasLining: boolean;
     materialId: number;

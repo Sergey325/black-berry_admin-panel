@@ -26,6 +26,14 @@ export async function resolveOrderProductSize(transaction: Prisma.TransactionCli
     return matches[0].id;
 }
 
+export async function getManufacturingPrices(transaction: Prisma.TransactionClient, items: OrderItem[]) {
+    const productIds = [...new Set(items.flatMap(({isCustom, productId}) => isCustom || productId == null ? [] : [productId]))];
+    const products = productIds.length
+        ? await transaction.product.findMany({where: {id: {in: productIds}}, select: {id: true, manufacturingPrice: true}})
+        : [];
+    return new Map(products.map(({id, manufacturingPrice}) => [id, manufacturingPrice]));
+}
+
 export async function updateOrderStock(
     transaction: Prisma.TransactionClient,
     items: StockItem[],
@@ -92,10 +100,15 @@ export async function reconcileOrderItems(transaction: Prisma.TransactionClient,
     }
     const previousStockItems: StockItem[] = [...existing];
     const updatedItems: {id: number | undefined; data: OrderItemData}[] = [];
+    const manufacturingPrices = await getManufacturingPrices(transaction, items);
     for (const item of items) {
         const previous = item.orderItemId === undefined ? undefined : existingById.get(item.orderItemId);
+        const productId = item.isCustom ? null : item.productId;
         const data = {
-            productId: item.isCustom ? null : item.productId,
+            productId,
+            manufacturingPrice: previous && previous.productId === productId && previous.manufacturingPrice !== null
+                ? previous.manufacturingPrice
+                : productId === null ? null : manufacturingPrices.get(productId) ?? null,
             name: item.name.trim(),
             price: item.price,
             quantity: item.quantity,

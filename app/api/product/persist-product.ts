@@ -70,6 +70,7 @@ const createProduct = async (
         description: body.description,
         slug: body.slug,
         price: body.price,
+        manufacturingPrice: body.manufacturingPrice,
         discount: body.discount ?? 0,
         hasLining: body.hasLining,
         position,
@@ -100,6 +101,7 @@ const updateProductFields = async (
     if ((existingProduct.description ?? "") !== body.description) data.description = body.description;
     if (existingProduct.slug !== body.slug) data.slug = body.slug;
     if (existingProduct.price !== body.price) data.price = body.price;
+    if (existingProduct.manufacturingPrice !== body.manufacturingPrice) data.manufacturingPrice = body.manufacturingPrice;
     if (existingProduct.discount !== discount) data.discount = discount;
     if (existingProduct.hasLining !== body.hasLining) data.hasLining = body.hasLining;
     if (existingProduct.materialId !== body.materialId) data.material = {connect: {id: body.materialId}};

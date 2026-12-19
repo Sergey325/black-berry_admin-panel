@@ -36,6 +36,7 @@ const productDetailsSelect = {
     id: true,
     name: true,
     price: true,
+    manufacturingPrice: true,
     discount: true,
     description: true,
     categoryId: true,

@@ -39,7 +39,7 @@ function getDayStart(year: number, month: number, day: number) {
     return new Date(utcMidnight - getTimeZoneOffset(estimate));
 }
 
-function getDateKeyStart(dateKey: string, dayShift = 0) {
+export function getDateKeyStart(dateKey: string, dayShift = 0) {
     const [year, month, day] = dateKey.split("-").map(Number);
     return getDayStart(year, month, day + dayShift);
 }
@@ -67,7 +67,10 @@ export function getOrderFilters(params: IOrdersParams = {}) {
     const searchPhones = getOrderSearchPhones(digitsSearch);
     const searchId = searchTerm ? getOrderSearchId(searchTerm) : undefined;
     const dateBounds = getOrderDateBounds(params);
+    const workerId = Number(params.workerId);
+    const hasWorker = Number.isInteger(workerId) && workerId > 0;
     const where: Prisma.OrderWhereInput = {
+        ...(hasWorker ? {workerId} : {}),
         ...(status === "All" ? {} : status
             ? {status}
             : {status: {notIn: hiddenByDefaultStatuses}}),
@@ -96,6 +99,9 @@ export function getOrderFilters(params: IOrdersParams = {}) {
         conditions.push(status
             ? Prisma.sql`o."status"::text = ${status}`
             : Prisma.sql`o."status"::text NOT IN (${Prisma.join(hiddenByDefaultStatuses)})`);
+    }
+    if (hasWorker) {
+        conditions.push(Prisma.sql`o."workerId" = ${workerId}`);
     }
     const localDate = Prisma.sql`TO_CHAR(o."createdAt" AT TIME ZONE 'UTC' AT TIME ZONE ${ORDER_TIME_ZONE}, 'YYYY-MM-DD')`;
     if (dateBounds.from) {
@@ -180,7 +186,7 @@ export function getDailyOrderSummaryQuery(dates: string[], filters: Prisma.Sql) 
             date,
             COUNT(*) FILTER (WHERE "status"::text NOT IN (${OrderStatus.CANCELLED}, ${OrderStatus.REFUNDED}, ${OrderStatus.FAILED}))::integer AS "ordersCount",
             COALESCE(SUM(CASE
-                WHEN "status"::text NOT IN ('PAID', 'PROCESSING', 'SHIPPED', 'ARRIVED', 'DELIVERED') THEN 0
+                WHEN "status"::text NOT IN ('PAID', 'MANUFACTURING', 'PACKED', 'SHIPPED', 'ARRIVED', 'DELIVERED') THEN 0
                 WHEN "paymentMethod"::text = 'CASH_ON_DELIVERY' AND "itemsAmount" IS NOT NULL
                     THEN GREATEST("itemsAmount", 0)
                 ELSE "totalAmount"

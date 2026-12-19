@@ -10,7 +10,8 @@ interface Props {
 const statusLabels: Record<string, string> = {
     PENDING: "Очікує оплати",
     PAID: "Оплачено",
-    PROCESSING: "В обробці",
+    MANUFACTURING: "Виготовляється",
+    PACKED: "Запаковано",
     SHIPPED: "Відправлено",
     ARRIVED: "Доставлено",
     DELIVERED: "Отримано",
@@ -21,7 +22,8 @@ const statusLabels: Record<string, string> = {
 const statusColors: Record<string, string> = {
     PENDING: "bg-amber-400",
     PAID: "bg-sky-500",
-    PROCESSING: "bg-violet-500",
+    MANUFACTURING: "bg-violet-500",
+    PACKED: "bg-fuchsia-500",
     SHIPPED: "bg-indigo-500",
     ARRIVED: "bg-teal-500",
     DELIVERED: "bg-emerald-500",

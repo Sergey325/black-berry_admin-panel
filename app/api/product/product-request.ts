@@ -124,6 +124,11 @@ export const parseProductRequest = (value: unknown): ProductRequest => {
     const id = value.id === null ? null : readPositiveInteger(value.id, "id");
     const categoryId = value.categoryId === null ? null : readPositiveInteger(value.categoryId, "categoryId");
     const discount = value.discount === null ? null : readNumber(value.discount, "discount");
+    const manufacturingPrice = readNumber(value.manufacturingPrice, "manufacturingPrice");
+
+    if (manufacturingPrice < 0) {
+        throw new ProductRequestError("Ціна виготовлення не може бути від'ємною");
+    }
 
     if (typeof value.hasLining !== "boolean") {
         throw new ProductRequestError("Поле hasLining має бути boolean");
@@ -160,6 +165,7 @@ export const parseProductRequest = (value: unknown): ProductRequest => {
         slug: readString(value.slug, "slug"),
         description: readString(value.description, "description"),
         price: readNumber(value.price, "price"),
+        manufacturingPrice,
         discount,
         hasLining: value.hasLining,
         materialId: readPositiveInteger(value.materialId, "materialId"),

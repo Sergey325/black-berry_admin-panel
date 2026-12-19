@@ -61,6 +61,7 @@ export interface IOrder {
     checkboxReceiptUrl: string | null;
     checkboxAfterpaymentReceiptUrl: string | null;
     isWholesale: boolean;
+    workerId: number | null;
     items: IOrderItem[]
 }
 
@@ -70,6 +71,7 @@ export interface IOrdersParams {
     search?: string;
     dateFrom?: string;
     dateTo?: string;
+    workerId?: string;
     tab?: string;
     orderId?: string;
 }

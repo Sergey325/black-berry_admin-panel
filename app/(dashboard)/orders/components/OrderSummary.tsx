@@ -9,9 +9,11 @@ import Dropdown from "@/app/components/DropDown";
 import {FiCopy} from "react-icons/fi";
 import {canChangeOrderStatus} from "@/app/lib/orderStatus";
 import {getOrderFullAmount} from "@/app/lib/orderTotal";
+import type {IWorker} from "@/app/actions/getWorkers";
 
 type Props = {
-    order: IOrder
+    order: IOrder;
+    workers: IWorker[];
 };
 
 type StatusOption = {
@@ -29,8 +31,12 @@ export const orderStatuses: StatusOption[] = [
         label: "Оплачено",
     },
     {
-        value: OrderStatus.PROCESSING,
-        label: "В обробці",
+        value: OrderStatus.MANUFACTURING,
+        label: "Виготовляється",
+    },
+    {
+        value: OrderStatus.PACKED,
+        label: "Запаковано",
     },
     {
         value: OrderStatus.SHIPPED,
@@ -58,8 +64,34 @@ export const orderStatuses: StatusOption[] = [
     },
 ];
 
-const OrderSummary = ({order}: Props) => {
+const NO_WORKER = "none";
+const workerAssignableStatuses: OrderStatus[] = [OrderStatus.PAID, OrderStatus.MANUFACTURING, OrderStatus.PACKED];
+
+const OrderSummary = ({order, workers}: Props) => {
     const router = useRouter()
+    const canAssignWorker = workerAssignableStatuses.includes(order.status);
+    const workerOptions = [
+        {value: NO_WORKER, label: "Не призначено", onClick: () => onChangeWorker(null)},
+        ...workers
+            .filter((worker) => worker.isActive || worker.id === order.workerId)
+            .map((worker) => ({
+                value: String(worker.id),
+                label: worker.isActive ? worker.name : `${worker.name} (неактивний)`,
+                onClick: () => onChangeWorker(worker.id),
+            })),
+    ];
+
+    const onChangeWorker = async (workerId: number | null) => {
+        if (workerId === order.workerId) return;
+        await axios.patch(`/api/order/${order.id}`, {workerId})
+        .then(() => {
+            router.refresh()
+            toast.success("Працівника оновлено!")
+        })
+        .catch((error) => {
+            toast.error(error?.response?.data?.error)
+        });
+    }
     const isDeliveredCashOnDelivery = order.paymentMethod === "CASH_ON_DELIVERY" && order.status === OrderStatus.DELIVERED;
 
     const statusOptions = orderStatuses.filter(({value}) => canChangeOrderStatus(order.status, value)
@@ -98,7 +130,17 @@ const OrderSummary = ({order}: Props) => {
                 </div>
                 <div className="flex items-center justify-between gap-4">
                     <p className="text-gray-600">Статус</p>
-                    <Dropdown options={statusOptions} value={order.status} buttonClassName="py-1.5! px-3!" className="max-w-[160px]"/>
+                    <Dropdown options={statusOptions} value={order.status} buttonClassName="py-1.5! px-3!" className="max-w-[170px]"/>
+                </div>
+                <div className="flex items-center justify-between gap-4">
+                    <p className="text-gray-600">Працівник</p>
+                    <Dropdown
+                        options={workerOptions}
+                        value={order.workerId === null ? NO_WORKER : String(order.workerId)}
+                        disabled={!canAssignWorker}
+                        buttonClassName="py-1.5! px-3!"
+                        className="max-w-[170px]"
+                    />
                 </div>
                 <div className="flex items-start justify-between gap-4">
                     <span className="text-gray-600">Спосіб оплати</span>

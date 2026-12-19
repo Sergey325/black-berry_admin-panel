@@ -6,7 +6,7 @@ import {MIN_COD_PREPAYMENT} from "@/app/lib/orderTotal";
 
 export const BUSINESS_TIME_ZONE = "Europe/Kyiv";
 
-const REVENUE_STATUSES = ["PAID", "PROCESSING", "SHIPPED", "ARRIVED", "DELIVERED"] as const;
+const REVENUE_STATUSES = ["PAID", "MANUFACTURING", "PACKED", "SHIPPED", "ARRIVED", "DELIVERED"] as const;
 const revenueOrderFilter = Prisma.sql`
     (
         o."status"::text IN (${Prisma.join(REVENUE_STATUSES)})
