@@ -112,14 +112,19 @@ const OrderCard = ({order, workers, onEdit}: Props) => {
             </div>
             <div className="grid gap-5 p-4 md:p-5 xl:grid-cols-[minmax(0,1fr)_320px]">
                 <div className="flex min-w-0 flex-col">
-                    <div className="hidden grid-cols-[minmax(0,1fr)_120px] gap-3 border-b border-gray-200 pb-3 text-sm font-medium text-gray-600 md:grid">
+                    <div className="hidden grid-cols-[minmax(0,1fr)_110px_90px_120px] gap-3 border-b border-gray-200 pb-3 text-sm font-medium text-gray-600 md:grid">
                         <span>Товар</span>
                         <span className="text-center">Ціна</span>
+                        <span className="text-center">Кількість</span>
+                        <span className="text-right">Усього</span>
                     </div>
                     <div className="divide-y divide-gray-100">
-                        {order.items.flatMap(orderItem => Array.from({length: Math.max(orderItem.quantity, 1)}, (_, index) => (
-                            <OrderItem key={`${orderItem.id}-${index}`} orderItem={orderItem}/>
-                        )))}
+                        {order.items.flatMap(orderItem => orderItem.product?.category?.isDecoration || orderItem.quantity <= 1
+                            ? [<OrderItem key={orderItem.id} orderItem={orderItem}/>]
+                            : Array.from({length: orderItem.quantity}, (_, index) => (
+                                <OrderItem key={`${orderItem.id}-${index}`} orderItem={{...orderItem, quantity: 1}}/>
+                            ))
+                        )}
                     </div>
                     {order.comment && (
                         <div className="mt-4 rounded-lg bg-gray-50 px-4 py-3">

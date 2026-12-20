@@ -104,6 +104,7 @@ export type OrderItem = {
     imageUrl: string;
     isCustom: boolean;
     isLined: boolean;
+    manufacturingPrice?: number | null;
 };
 
 export interface PromoCodeDetails {

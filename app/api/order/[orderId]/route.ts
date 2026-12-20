@@ -5,7 +5,7 @@ import {OrderStatus, PaymentMethod} from "@prisma/client";
 import {FormValuesOrder, isPaymentSource} from "@/app/types";
 import {fiscalizeStorefrontOrder} from "@/app/lib/storefrontFiscalization";
 import {OrderItemError, reconcileOrderItems} from "@/app/lib/orderItems";
-import {getOrderStatusUpdate, OrderStatusError} from "@/app/lib/orderStatus";
+import {getOrderStatusUpdate, isShippedStatus, OrderStatusError} from "@/app/lib/orderStatus";
 import {calculateCodPrepayment, getOrderFullAmount} from "@/app/lib/orderTotal";
 import {saveTTN} from "@/app/lib/novaposhta";
 import {prepareOrderReceiptCorrection} from "@/app/lib/checkboxCorrection";
@@ -83,7 +83,7 @@ export async function PATCH(
                         paymentMethod: true,
                         totalAmount: true,
                         updatedAt: true,
-                        packedAt: true,
+                        shippedAt: true,
                         items: {select: {price: true, quantity: true}},
                     },
                 });
@@ -92,7 +92,7 @@ export async function PATCH(
                     where: {id, status: order.status, paidAt: order.paidAt, paymentMethod: order.paymentMethod, totalAmount: order.totalAmount, updatedAt: order.updatedAt},
                     data: {
                         ...getOrderStatusUpdate(order, body.status),
-                        ...(body.status === OrderStatus.PACKED && order.packedAt === null ? {packedAt: new Date()} : {}),
+                        ...(isShippedStatus(body.status) && order.shippedAt === null ? {shippedAt: new Date()} : {}),
                         ...(body.status === OrderStatus.DELIVERED && order.paymentMethod === PaymentMethod.CASH_ON_DELIVERY
                             ? {totalAmount: getOrderFullAmount(order)}
                             : {}),

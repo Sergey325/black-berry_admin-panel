@@ -4,7 +4,7 @@ import prisma from "@/app/lib/prisma";
 import {chunk, getStatusDocuments} from "@/app/lib/novaposhta";
 import {mapNPStatusToOrderStatus} from "@/app/lib/npStatusMapping";
 import {fiscalizeStorefrontOrder} from "@/app/lib/storefrontFiscalization";
-import {getOrderStatusUpdate} from "@/app/lib/orderStatus";
+import {getOrderStatusUpdate, isShippedStatus} from "@/app/lib/orderStatus";
 import {getOrderFullAmount} from "@/app/lib/orderTotal";
 
 const FINAL_ORDER_STATUSES = [
@@ -82,6 +82,7 @@ export async function processTtnUpdates() {
                 paymentMethod: true,
                 totalAmount: true,
                 updatedAt: true,
+                shippedAt: true,
                 ttnNumber: true,
             },
         });
@@ -130,6 +131,7 @@ export async function processTtnUpdates() {
                         ttnStatusCode: String(statusDocument.StatusCode),
                         ttnStatusUpdatedAt: updatedAt,
                         ...(status === null ? {} : getOrderStatusUpdate(order, status, updatedAt)),
+                        ...(status !== null && isShippedStatus(status) && order.shippedAt === null ? {shippedAt: updatedAt} : {}),
                         ...(items === null ? {} : {totalAmount: getOrderFullAmount({...order, items})}),
                     },
                 });

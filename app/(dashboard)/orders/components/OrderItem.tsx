@@ -15,7 +15,7 @@ const OrderItem = ({orderItem}: Props) => {
         : null;
 
     return (
-        <div className="grid gap-3 py-3 md:grid-cols-[minmax(0,1fr)_120px] md:items-center">
+        <div className="grid gap-3 py-3 md:grid-cols-[minmax(0,1fr)_110px_90px_120px] md:items-center">
             <div className="flex min-w-0 items-center gap-3">
                 {orderItem.imageUrl ? (
                     <Image
@@ -52,9 +52,22 @@ const OrderItem = ({orderItem}: Props) => {
                     {orderItem.colorCode && <span className="rounded bg-gray-100 px-1.5 py-0.5 text-sm text-gray-700 text-nowrap">Код кольору: {orderItem.colorCode}</span>}
                 </p>
             </div>
-            <span className="text-base font-semibold text-gray-900 md:text-center">
-                {orderItem.price.toFixed(2)} грн
-            </span>
+            <div className="flex items-center justify-between text-base md:contents">
+                <div className="flex items-center gap-2 md:contents">
+                    <span className="text-gray-700 md:text-center">
+                        {orderItem.price} грн
+                    </span>
+
+                    <span className="text-gray-700 md:text-center">
+                        <span className="md:hidden">× </span>
+                        {orderItem.quantity}
+                    </span>
+                </div>
+
+                <span className="font-semibold text-gray-900 md:text-right">
+                    {(orderItem.price * orderItem.quantity).toFixed(2)} грн
+                </span>
+            </div>
         </div>
     );
 };

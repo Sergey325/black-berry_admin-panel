@@ -174,7 +174,7 @@ model Order {
   prepaymentAmount               Float?
   workerId                       Int?
   workerAssignedAt               DateTime?
-  packedAt                       DateTime?
+  shippedAt                      DateTime?
   PromoCode                      PromoCode?     @relation(fields: [promoCodeId], references: [id])
   Worker                         Worker?        @relation(fields: [workerId], references: [id])
   items                          OrderItem[]

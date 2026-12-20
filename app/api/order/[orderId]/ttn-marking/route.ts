@@ -27,7 +27,7 @@ export async function GET(request: NextRequest, {params}: {params: Promise<Param
 
         await prisma.order.updateMany({
             where: {id, status: {in: [OrderStatus.PAID, OrderStatus.MANUFACTURING]}},
-            data: {status: OrderStatus.PACKED, packedAt: new Date()},
+            data: {status: OrderStatus.PACKED},
         });
 
         return new NextResponse(pdf, {

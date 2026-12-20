@@ -168,6 +168,7 @@ const AddOrder = ({products: initialProducts, order, codPrepaymentPercent}: Prop
                 imageUrl: item.imageUrl ?? "",
                 isCustom: item.isCustom,
                 isLined: item.isLined,
+                manufacturingPrice: item.manufacturingPrice,
             })) ?? [],
         },
     });
@@ -248,6 +249,7 @@ const AddOrder = ({products: initialProducts, order, codPrepaymentPercent}: Prop
             imageUrl: "",
             isCustom: true,
             isLined: false,
+            manufacturingPrice: null,
         });
         clearErrors("items");
     };
@@ -741,6 +743,25 @@ const AddOrder = ({products: initialProducts, order, codPrepaymentPercent}: Prop
                                         <CheckBox label="З підкладкою" checked={field.value} onChange={field.onChange}/>
                                     )}
                                 />
+                                {isCustom && (
+                                    <div className="flex flex-col gap-1 sm:w-1/4">
+                                        <label className="text-sm font-medium text-gray-700">Ціна виготовлення (грн)</label>
+                                        <input
+                                            type="number"
+                                            min={0}
+                                            step="0.01"
+                                            placeholder="Необов'язково"
+                                            {...register(`items.${index}.manufacturingPrice`, {
+                                                setValueAs: (value: string | number | null) => value === "" || value === null ? null : Number(value),
+                                                min: {value: 0, message: "Не може бути від'ємною"},
+                                            })}
+                                            className="rounded-lg border border-gray-300 bg-white px-2 py-2 text-base outline-none"
+                                        />
+                                        {errors.items?.[index]?.manufacturingPrice && (
+                                            <p className="text-sm text-red-500">{errors.items[index].manufacturingPrice.message}</p>
+                                        )}
+                                    </div>
+                                )}
                                 {isCustom && (
                                     <div className="flex flex-col gap-2">
                                         <label className="text-sm font-medium text-gray-700">Зображення</label>

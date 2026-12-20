@@ -13,6 +13,12 @@ const transitions: Record<OrderStatus, readonly OrderStatus[]> = {
     FAILED: ["PENDING", "PAID", "CANCELLED"],
 };
 
+const shippedStatuses: readonly OrderStatus[] = ["SHIPPED", "ARRIVED", "DELIVERED"];
+
+export function isShippedStatus(status: OrderStatus) {
+    return shippedStatuses.includes(status);
+}
+
 export class OrderStatusError extends Error {}
 
 export function canChangeOrderStatus(current: OrderStatus, next: OrderStatus) {

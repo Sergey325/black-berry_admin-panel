@@ -12,7 +12,7 @@ export async function createWeeklyWorkerPayroll(now = new Date()) {
     const expenseDate = new Date(Date.UTC(year, month - 1, day));
 
     const items = await prisma.orderItem.findMany({
-        where: {order: {workerId: {not: null}, packedAt: {gte: periodStart, lt: periodEnd}}},
+        where: {order: {workerId: {not: null}, shippedAt: {gte: periodStart, lt: periodEnd}}},
         select: {
             productId: true,
             quantity: true,

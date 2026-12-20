@@ -34,6 +34,14 @@ export async function getManufacturingPrices(transaction: Prisma.TransactionClie
     return new Map(products.map(({id, manufacturingPrice}) => [id, manufacturingPrice]));
 }
 
+export function getCustomManufacturingPrice({manufacturingPrice}: OrderItem) {
+    if (manufacturingPrice == null) return null;
+    if (!Number.isFinite(manufacturingPrice) || manufacturingPrice < 0) {
+        throw new OrderItemError("Некоректна ціна виготовлення");
+    }
+    return manufacturingPrice;
+}
+
 export async function updateOrderStock(
     transaction: Prisma.TransactionClient,
     items: StockItem[],
@@ -106,9 +114,11 @@ export async function reconcileOrderItems(transaction: Prisma.TransactionClient,
         const productId = item.isCustom ? null : item.productId;
         const data = {
             productId,
-            manufacturingPrice: previous && previous.productId === productId && previous.manufacturingPrice !== null
-                ? previous.manufacturingPrice
-                : productId === null ? null : manufacturingPrices.get(productId) ?? null,
+            manufacturingPrice: item.isCustom
+                ? getCustomManufacturingPrice(item)
+                : previous && previous.productId === productId && previous.manufacturingPrice !== null
+                    ? previous.manufacturingPrice
+                    : productId === null ? null : manufacturingPrices.get(productId) ?? null,
             name: item.name.trim(),
             price: item.price,
             quantity: item.quantity,

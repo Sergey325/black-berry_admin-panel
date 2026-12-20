@@ -15,7 +15,7 @@ export interface IOrderItem {
     product: {
         id: number;
         slug: string;
-        category: {slug: string} | null;
+        category: {slug: string; isDecoration: boolean | null} | null;
     } | null;
     name: string;
     price: number;
@@ -27,6 +27,7 @@ export interface IOrderItem {
     imageUrl: string | null;
     isCustom: boolean;
     isLined: boolean;
+    manufacturingPrice: number | null;
 }
 
 export interface IOrder {
@@ -103,7 +104,7 @@ async function getOrderProducts(items: {productId: number | null; isCustom: bool
         select: {
             id: true,
             slug: true,
-            category: {select: {slug: true}},
+            category: {select: {slug: true, isDecoration: true}},
             colors: {select: {id: true, color: true, colorName: true, colorCode: true}},
         },
     }) : [];
