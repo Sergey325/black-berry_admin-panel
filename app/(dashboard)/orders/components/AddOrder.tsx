@@ -254,7 +254,7 @@ const AddOrder = ({products: initialProducts, order, codPrepaymentPercent}: Prop
         clearErrors("items");
     };
 
-    const totalAmount = watchedItems?.reduce((acc, item) => acc + (item?.price ?? 0) * (item?.quantity ?? 0), 0) ?? 0;
+    const totalAmount = (watchedItems?.reduce((acc, item) => acc + Math.round((item?.price ?? 0) * 100) * (item?.quantity ?? 0), 0) ?? 0) / 100;
     const automaticPrepaymentAmount = calculateCodPrepayment(Number.isFinite(totalAmount) ? Math.max(0, totalAmount) : 0, codPrepaymentPercent);
     const hasSavedPrepayment = order?.paymentMethod === "CASH_ON_DELIVERY" && order.status !== "DELIVERED";
     const prepaymentAmount = manualPrepaymentAmount ?? (hasSavedPrepayment ? order.totalAmount : automaticPrepaymentAmount);

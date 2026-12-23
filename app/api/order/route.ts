@@ -9,6 +9,7 @@ import {fiscalizeStorefrontOrder} from "@/app/lib/storefrontFiscalization";
 import {notifyStorefrontOrderTelegram} from "@/app/lib/storefrontOrderTelegram";
 import {tryInvalidateStorefrontCache} from "@/app/lib/storefrontCache";
 import {calculateCodPrepayment} from "@/app/lib/orderTotal";
+import {getOrderItemsAmount} from "@/app/lib/orderDocuments";
 import {getCustomManufacturingPrice, getManufacturingPrices, type OrderItemData, OrderItemError, resolveOrderProductSize, updateOrderStock} from "@/app/lib/orderItems";
 
 type ManualOrderRequest = FormValuesOrder & {
@@ -45,7 +46,7 @@ export async function POST(request: Request) {
             return NextResponse.json({error: "Ціна товару має бути додатним числом"}, {status: 400});
         }
 
-        const totalAmount = items.reduce((acc, item) => acc + item.price * item.quantity, 0);
+        const totalAmount = getOrderItemsAmount(items);
         if (!Number.isFinite(totalAmount) || totalAmount <= 0) {
             return NextResponse.json({error: "Некоректна сума замовлення"}, {status: 400});
         }

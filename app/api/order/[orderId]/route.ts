@@ -75,6 +75,7 @@ export async function PATCH(
             }
 
             await prisma.$transaction(async (transaction) => {
+                await transaction.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${id} FOR UPDATE`;
                 const order = await transaction.order.findUnique({
                     where: {id},
                     select: {
@@ -82,14 +83,14 @@ export async function PATCH(
                         paidAt: true,
                         paymentMethod: true,
                         totalAmount: true,
-                        updatedAt: true,
                         shippedAt: true,
                         items: {select: {price: true, quantity: true}},
                     },
                 });
                 if (!order) throw new Error("Order not found");
-                const result = await transaction.order.updateMany({
-                    where: {id, status: order.status, paidAt: order.paidAt, paymentMethod: order.paymentMethod, totalAmount: order.totalAmount, updatedAt: order.updatedAt},
+                await transaction.order.update({
+                    where: {id},
+                    select: {id: true},
                     data: {
                         ...getOrderStatusUpdate(order, body.status),
                         ...(isShippedStatus(body.status) && order.shippedAt === null ? {shippedAt: new Date()} : {}),
@@ -98,7 +99,6 @@ export async function PATCH(
                             : {}),
                     },
                 });
-                if (result.count !== 1) throw new OrderStatusError("Замовлення змінилося. Оновіть сторінку");
             });
 
             return NextResponse.json(null, {status: 200});

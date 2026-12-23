@@ -24,6 +24,6 @@ export function getOrderFullAmount(order: OrderAmount): number {
         return order.totalAmount;
     }
 
-    const itemsAmount = order.items.reduce((sum, item) => sum + item.price * item.quantity, 0);
-    return Math.max(0, itemsAmount);
+    const itemsKopecks = order.items.reduce((sum, item) => sum + Math.round(item.price * 100) * item.quantity, 0);
+    return Math.max(0, itemsKopecks / 100);
 }

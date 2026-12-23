@@ -77,12 +77,6 @@ export async function processTtnUpdates() {
             },
             select: {
                 id: true,
-                status: true,
-                paidAt: true,
-                paymentMethod: true,
-                totalAmount: true,
-                updatedAt: true,
-                shippedAt: true,
                 ttnNumber: true,
             },
         });
@@ -112,44 +106,55 @@ export async function processTtnUpdates() {
 
             const ordersByNumber = new Map(batch.map((order) => [order.ttnNumber.trim(), order]));
             const updatedAt = new Date();
-            const updateResults = await Promise.allSettled(statuses.map(async (statusDocument) => {
-                const order = ordersByNumber.get(statusDocument.Number);
+            for (const [resultIndex, statusDocument] of statuses.entries()) {
+                try {
+                    const listedOrder = ordersByNumber.get(statusDocument.Number);
 
-                if (!order) {
-                    throw new Error(`No order found for TTN ${statusDocument.Number}`);
-                }
+                    if (!listedOrder) {
+                        throw new Error(`No order found for TTN ${statusDocument.Number}`);
+                    }
 
-                const status = mapNPStatusToOrderStatus(statusDocument.StatusCode, order.status);
-                const items = status === OrderStatus.DELIVERED && order.paymentMethod === PaymentMethod.CASH_ON_DELIVERY
-                    ? await prisma.orderItem.findMany({where: {orderId: order.id}, select: {price: true, quantity: true}})
-                    : null;
+                    await prisma.$transaction(async (transaction) => {
+                        await transaction.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${listedOrder.id} FOR UPDATE`;
+                        const order = await transaction.order.findUnique({
+                            where: {id: listedOrder.id},
+                            select: {
+                                status: true,
+                                paidAt: true,
+                                paymentMethod: true,
+                                totalAmount: true,
+                                shippedAt: true,
+                                ttnNumber: true,
+                                items: {select: {price: true, quantity: true}},
+                            },
+                        });
+                        if (!order || order.ttnNumber !== listedOrder.ttnNumber) throw new Error("Order changed during TTN update");
 
-                const result = await prisma.order.updateMany({
-                    where: {id: order.id, status: order.status, paidAt: order.paidAt, paymentMethod: order.paymentMethod, totalAmount: order.totalAmount, updatedAt: order.updatedAt, ttnNumber: order.ttnNumber},
-                    data: {
-                        ttnStatus: statusDocument.Status,
-                        ttnStatusCode: String(statusDocument.StatusCode),
-                        ttnStatusUpdatedAt: updatedAt,
-                        ...(status === null ? {} : getOrderStatusUpdate(order, status, updatedAt)),
-                        ...(status !== null && isShippedStatus(status) && order.shippedAt === null ? {shippedAt: updatedAt} : {}),
-                        ...(items === null ? {} : {totalAmount: getOrderFullAmount({...order, items})}),
-                    },
-                });
-                if (result.count !== 1) throw new Error("Order changed during TTN update");
-            }));
-
-            for (const [resultIndex, result] of updateResults.entries()) {
-                if (result.status === "fulfilled") {
+                        const status = mapNPStatusToOrderStatus(statusDocument.StatusCode, order.status);
+                        await transaction.order.update({
+                            where: {id: listedOrder.id},
+                            select: {id: true},
+                            data: {
+                                ttnStatus: statusDocument.Status,
+                                ttnStatusCode: String(statusDocument.StatusCode),
+                                ttnStatusUpdatedAt: updatedAt,
+                                ...(status === null ? {} : getOrderStatusUpdate(order, status, updatedAt)),
+                                ...(status !== null && isShippedStatus(status) && order.shippedAt === null ? {shippedAt: updatedAt} : {}),
+                                ...(status === OrderStatus.DELIVERED && order.paymentMethod === PaymentMethod.CASH_ON_DELIVERY
+                                    ? {totalAmount: getOrderFullAmount(order)}
+                                    : {}),
+                            },
+                        });
+                    });
                     processedOrders += 1;
-                    continue;
+                } catch (error: unknown) {
+                    errors += 1;
+                    console.error("[TTN cron] Order update failed", {
+                        batch: batchIndex + 1,
+                        result: resultIndex + 1,
+                        error,
+                    });
                 }
-
-                errors += 1;
-                console.error("[TTN cron] Order update failed", {
-                    batch: batchIndex + 1,
-                    result: resultIndex + 1,
-                    error: result.reason,
-                });
             }
         }
     } catch (error: unknown) {
