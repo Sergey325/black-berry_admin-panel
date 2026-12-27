@@ -6,8 +6,8 @@ const PAYROLL_PERIOD_DAYS = 7;
 
 export async function createWeeklyWorkerPayroll(now = new Date()) {
     const runDateKey = getOrderDateKey(now);
-    const periodEnd = getDateKeyStart(runDateKey);
-    const periodStart = getDateKeyStart(runDateKey, -PAYROLL_PERIOD_DAYS);
+    const periodEnd = getDateKeyStart(runDateKey, 1);
+    const periodStart = getDateKeyStart(runDateKey, 1 - PAYROLL_PERIOD_DAYS);
     const [year, month, day] = runDateKey.split("-").map(Number);
     const expenseDate = new Date(Date.UTC(year, month - 1, day));
 
@@ -114,11 +114,12 @@ const formatAmount = (amount: number) => `${amount.toLocaleString("uk-UA")} ₴`
 
 export function formatWorkerPayrollMessage({periodFrom, periodTo, lines}: Awaited<ReturnType<typeof createWeeklyWorkerPayroll>>) {
     const total = lines.reduce((sum, {amount}) => sum + amount, 0);
+    const sortedLines = [...lines].sort((a, b) => b.amount - a.amount);
 
     return [
         `<b>Зарплата за ${formatDateKey(periodFrom)} – ${formatDateKey(periodTo)}</b>`,
         "",
-        ...lines.map(({name, amount}) => `${escapeHtml(name)} — ${formatAmount(amount)}`),
+        ...sortedLines.map(({name, amount}) => `${escapeHtml(name)} — ${formatAmount(amount)}`),
         "",
         `<b>Разом: ${formatAmount(total)}</b>`,
     ].join("\n");
