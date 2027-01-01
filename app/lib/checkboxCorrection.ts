@@ -80,15 +80,43 @@ function assertProduction(...markers: (string | null | undefined)[]) {
     }
 }
 
+type CheckboxCredentials = {licenseKey: string; pinCode: string | undefined};
+
+type OriginalOrder = Pick<Order, "checkboxReceiptId" | "checkboxPrepaymentRelationId" | "checkboxAfterpaymentReceiptId">;
+
 export async function prepareOrderReceiptCorrection(
-    originalOrder: Pick<Order, "checkboxReceiptId" | "checkboxPrepaymentRelationId" | "checkboxAfterpaymentReceiptId">,
+    originalOrder: OriginalOrder,
+    order: CorrectionOrder,
+): Promise<() => Promise<ReceiptFields>> {
+    const accounts: CheckboxCredentials[] = [{
+        licenseKey: process.env.CHECKBOX_LICENSE_KEY ?? "",
+        pinCode: process.env.CHECKBOX_CASHIER_PIN_CODE,
+    }];
+    const legacyLicenseKey = process.env.CHECKBOX_LEGACY_LICENSE_KEY;
+    if (legacyLicenseKey) {
+        accounts.push({licenseKey: legacyLicenseKey, pinCode: process.env.CHECKBOX_LEGACY_CASHIER_PIN_CODE});
+    }
+
+    let firstError: unknown;
+    for (const credentials of accounts) {
+        try {
+            return await prepareCorrectionWithCredentials(credentials, originalOrder, order);
+        } catch (error: unknown) {
+            firstError ??= error;
+        }
+    }
+
+    throw firstError;
+}
+
+async function prepareCorrectionWithCredentials(
+    {licenseKey, pinCode}: CheckboxCredentials,
+    originalOrder: OriginalOrder,
     order: CorrectionOrder,
 ): Promise<() => Promise<ReceiptFields>> {
     const {checkboxReceiptId: originalId} = originalOrder;
     if (!originalId) throw new Error("У замовленні відсутній ідентифікатор фіскального чека");
 
-    const licenseKey = process.env.CHECKBOX_LICENSE_KEY ?? "";
-    const pinCode = process.env.CHECKBOX_CASHIER_PIN_CODE;
     if (!licenseKey || !pinCode) throw new Error("Для коригування чека налаштуйте CHECKBOX_LICENSE_KEY і CHECKBOX_CASHIER_PIN_CODE");
 
     const signal = AbortSignal.timeout(53_000);

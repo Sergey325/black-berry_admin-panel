@@ -1,6 +1,44 @@
 const API_URL = "https://api.novaposhta.ua/v2.0/json/";
-const API_KEY = process.env.NOVA_POSHTA_API_KEY!;
 const MAX_DESCRIPTION_LENGTH = 100;
+
+interface NovaPoshtaAccount {
+    apiKey: string | undefined;
+    senderRef: string | undefined;
+    contactSenderRef: string | undefined;
+    senderPhone: string | undefined;
+    senderCityRef: string | undefined;
+    senderWarehouseRef: string | undefined;
+}
+
+function getCurrentAccount(): NovaPoshtaAccount {
+    return {
+        apiKey: process.env.NOVA_POSHTA_API_KEY,
+        senderRef: process.env.NOVA_POSHTA_SENDER_REF,
+        contactSenderRef: process.env.NOVA_POSHTA_CONTACT_SENDER_REF,
+        senderPhone: process.env.NOVA_POSHTA_SENDER_PHONE,
+        senderCityRef: process.env.NOVA_POSHTA_SENDER_CITY_REF,
+        senderWarehouseRef: process.env.NOVA_POSHTA_SENDER_WAREHOUSE_REF,
+    };
+}
+
+function getLegacyAccount(): NovaPoshtaAccount | null {
+    const apiKey = process.env.NOVA_POSHTA_LEGACY_API_KEY;
+    if (!apiKey) return null;
+
+    return {
+        apiKey,
+        senderRef: process.env.NOVA_POSHTA_LEGACY_SENDER_REF,
+        contactSenderRef: process.env.NOVA_POSHTA_LEGACY_CONTACT_SENDER_REF,
+        senderPhone: process.env.NOVA_POSHTA_LEGACY_SENDER_PHONE,
+        senderCityRef: process.env.NOVA_POSHTA_LEGACY_SENDER_CITY_REF,
+        senderWarehouseRef: process.env.NOVA_POSHTA_LEGACY_SENDER_WAREHOUSE_REF,
+    };
+}
+
+function getAccountsForExistingDocument(): NovaPoshtaAccount[] {
+    const legacy = getLegacyAccount();
+    return legacy ? [getCurrentAccount(), legacy] : [getCurrentAccount()];
+}
 
 export interface NovaPoshtaDocument {
     Number: string;
@@ -81,11 +119,7 @@ export async function getStatusDocuments(
     return result.data;
 }
 
-export async function getTtnMarkingPdf(ttnNumber: string): Promise<ArrayBuffer> {
-    const apiKey = process.env.NOVA_POSHTA_API_KEY;
-    if (!apiKey) throw new Error("NOVA_POSHTA_API_KEY is not configured");
-    if (!/^\d{14}$/.test(ttnNumber)) throw new Error("Некоректний номер ТТН");
-
+async function fetchTtnMarkingPdf(apiKey: string, ttnNumber: string): Promise<ArrayBuffer> {
     const response = await fetch(
         `https://my.novaposhta.ua/orders/printMarking100x100/orders[]/${ttnNumber}/type/pdf/apiKey/${apiKey}`,
         {signal: AbortSignal.timeout(15_000)},
@@ -99,7 +133,24 @@ export async function getTtnMarkingPdf(ttnNumber: string): Promise<ArrayBuffer> 
     return response.arrayBuffer();
 }
 
-async function getOrCreateRecipient({
+export async function getTtnMarkingPdf(ttnNumber: string): Promise<ArrayBuffer> {
+    if (!process.env.NOVA_POSHTA_API_KEY) throw new Error("NOVA_POSHTA_API_KEY is not configured");
+    if (!/^\d{14}$/.test(ttnNumber)) throw new Error("Некоректний номер ТТН");
+
+    let firstError: unknown;
+    for (const {apiKey} of getAccountsForExistingDocument()) {
+        if (!apiKey) continue;
+        try {
+            return await fetchTtnMarkingPdf(apiKey, ttnNumber);
+        } catch (error: unknown) {
+            firstError ??= error;
+        }
+    }
+
+    throw firstError ?? new Error("Нова пошта не повернула наклейку");
+}
+
+async function getOrCreateRecipient(apiKey: string, {
     firstName,
     lastName,
     phone,
@@ -114,7 +165,7 @@ async function getOrCreateRecipient({
         method: "POST",
         headers: {"Content-Type": "application/json"},
         body: JSON.stringify({
-            apiKey: API_KEY,
+            apiKey,
             modelName: "Counterparty",
             calledMethod: "save",
             methodProperties: {
@@ -160,7 +211,26 @@ type Shipment = {
     description: string;
 };
 
-export async function saveTTN({
+export async function saveTTN(shipment: Shipment, document?: {ttnNumber: string; ttnRef: string | null; hadCod: boolean}) {
+    if (!document) return saveTtnWithAccount(getCurrentAccount(), shipment);
+
+    const ref = document.ttnRef || (await getStatusDocuments([{Number: document.ttnNumber}]))
+        .find(({Number}) => Number === document.ttnNumber)?.RefEW;
+    if (typeof ref !== "string" || !ref) throw new Error("Нова пошта не повернула ідентифікатор ТТН");
+
+    let firstError: unknown;
+    for (const account of getAccountsForExistingDocument()) {
+        try {
+            return await saveTtnWithAccount(account, shipment, {ttnRef: ref, hadCod: document.hadCod});
+        } catch (error: unknown) {
+            firstError ??= error;
+        }
+    }
+
+    throw firstError;
+}
+
+async function saveTtnWithAccount(account: NovaPoshtaAccount, {
     recipientFirstName,
     recipientLastName,
     recipientPhone,
@@ -170,25 +240,19 @@ export async function saveTTN({
     codAmount,
     serviceType,
     description,
-}: Shipment, document?: {ttnNumber: string; ttnRef: string | null; hadCod: boolean}) {
-    let ttnRef: string | undefined;
-    if (document) {
-        const ref = document.ttnRef || (await getStatusDocuments([{Number: document.ttnNumber}]))
-            .find(({Number}) => Number === document.ttnNumber)?.RefEW;
-        if (typeof ref !== "string" || !ref) throw new Error("Нова пошта не повернула ідентифікатор ТТН");
-        ttnRef = ref;
-    }
+}: Shipment, existing?: {ttnRef: string; hadCod: boolean}) {
+    const {apiKey, senderWarehouseRef} = account;
+    const ttnRef = existing?.ttnRef;
 
-    if (!API_KEY) throw new Error("NOVA_POSHTA_API_KEY is not configured");
+    if (!apiKey) throw new Error("NOVA_POSHTA_API_KEY is not configured");
     if (!recipientFirstName || !recipientLastName || !recipientPhone || !recipientCityRef || !recipientWarehouseRef) {
         throw new Error("Заповніть дані отримувача, місто та відділення");
     }
-    const senderWarehouseRef = process.env.NOVA_POSHTA_SENDER_WAREHOUSE_REF;
     if (!senderWarehouseRef) {
         throw new Error("NOVA_POSHTA_SENDER_WAREHOUSE_REF is not configured");
     }
 
-    const { recipientRef, contactRecipientRef } = await getOrCreateRecipient({
+    const { recipientRef, contactRecipientRef } = await getOrCreateRecipient(apiKey, {
         firstName: recipientFirstName,
         lastName: recipientLastName,
         phone: recipientPhone,
@@ -201,16 +265,16 @@ export async function saveTTN({
         : `${fullDescription.slice(0, MAX_DESCRIPTION_LENGTH - 3).join("").trimEnd().replace(/,$/, "")}...`;
 
     const payload = {
-        apiKey: API_KEY,
+        apiKey,
         modelName: "InternetDocument",
         calledMethod: ttnRef ? "update" : "save",
         methodProperties: {
             ...(ttnRef ? {Ref: ttnRef} : {}),
-            CitySender: process.env.NOVA_POSHTA_SENDER_CITY_REF,
-            Sender: process.env.NOVA_POSHTA_SENDER_REF,
+            CitySender: account.senderCityRef,
+            Sender: account.senderRef,
             SenderAddress: senderWarehouseRef,
-            ContactSender: process.env.NOVA_POSHTA_CONTACT_SENDER_REF,
-            SendersPhone: process.env.NOVA_POSHTA_SENDER_PHONE,
+            ContactSender: account.contactSenderRef,
+            SendersPhone: account.senderPhone,
 
             CityRecipient: recipientCityRef,
             Recipient: recipientRef,
@@ -235,7 +299,7 @@ export async function saveTTN({
             ],
             Description: shipmentDescription,
             Cost: cost,
-            AfterpaymentOnGoodsCost: codAmount > 0 || document?.hadCod ? String(codAmount) : undefined,
+            AfterpaymentOnGoodsCost: codAmount > 0 || existing?.hadCod ? String(codAmount) : undefined,
         },
     };
     const res = await fetch(API_URL, {
